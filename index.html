@@ -1,0 +1,3507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Wind Turbine Monitoring System — Planet Material Labs</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/echarts/5.5.0/echarts.min.js"></script>
+
+<style>
+  :root {
+    --bg-0: #06080a;
+    --bg-1: #0b0e12;
+    --bg-2: #11151b;
+    --bg-3: #181d25;
+    --bg-4: #1f2530;
+    --line: rgba(255,255,255,0.05);
+    --line-strong: rgba(255,255,255,0.10);
+
+    --text-0: #f4f6f8;
+    --text-1: #b8c2cc;
+    --text-2: #6b7681;
+    --text-3: #3d4651;
+
+    --green-0: #00ff88;
+    --green-1: #00d672;
+    --green-2: #00a35a;
+    --green-deep: #003d22;
+    --green-glow: rgba(0,255,136,0.22);
+
+    --cyan: #00d9ff;
+    --amber: #ffb020;
+    --red: #ff4757;
+    --purple: #b388ff;
+
+    --font-display: 'Sora', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --rail-width: 380px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    background: var(--bg-0);
+    color: var(--text-0);
+    font-family: var(--font-display);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle dot grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.02) 1px, transparent 1px);
+    background-size: 24px 24px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Ambient green wash, top */
+  body::after {
+    content: '';
+    position: fixed;
+    top: -400px;
+    left: -200px;
+    right: -200px;
+    height: 700px;
+    background: radial-gradient(ellipse at center, var(--green-glow) 0%, transparent 65%);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.5;
+  }
+
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 20px 24px 60px;
+  }
+
+  /* ============ TOP BAR ============ */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 20px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  /* Logo image — uses the uploaded company logo */
+  .brand-logo {
+    height: 44px;
+    width: auto;
+    display: block;
+    border-radius: 8px;
+    /* The logo already has a dark background, so it blends with --bg-0.
+       Tiny outline keeps the edges crisp against the dot-grid background. */
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.04);
+  }
+
+  /* Vertical divider between logo and title */
+  .brand-divider {
+    width: 1px;
+    height: 30px;
+    background: linear-gradient(180deg, transparent, var(--line-strong) 30%, var(--line-strong) 70%, transparent);
+  }
+
+  .brand-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+  .brand-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-0);
+    letter-spacing: -0.01em;
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Voltage badge — auto-detected, read-only */
+  .voltage-badge-display {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: linear-gradient(135deg, rgba(0,255,136,0.08), rgba(0,255,136,0.02));
+    border: 1px solid rgba(0,255,136,0.25);
+    border-radius: 12px;
+    padding: 8px 14px;
+    cursor: help;
+  }
+  .voltage-badge-label {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+  .voltage-badge-value {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--green-0);
+    letter-spacing: 0.02em;
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .clock {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-1);
+    letter-spacing: 0.05em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .clock-label {
+    color: var(--text-2);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+  }
+
+  .live-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px 8px 12px;
+    background: rgba(0,255,136,0.06);
+    border: 1px solid rgba(0,255,136,0.18);
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--green-0);
+    letter-spacing: 0.06em;
+  }
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green-0);
+    box-shadow: 0 0 0 0 rgba(0,255,136,0.6);
+    animation: pulse 1.8s ease-out infinite;
+  }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(0,255,136,0.6); }
+    70% { box-shadow: 0 0 0 7px rgba(0,255,136,0); }
+    100% { box-shadow: 0 0 0 0 rgba(0,255,136,0); }
+  }
+
+  /* Live pill — error state variant */
+  .live-pill.error {
+    background: rgba(255,71,87,0.08);
+    border-color: rgba(255,71,87,0.3);
+    color: var(--red);
+  }
+  .live-dot.error {
+    background: var(--red);
+    animation: alarmBlink 1s ease-in-out infinite;
+  }
+
+  /* Live pill — maintenance state variant */
+  .live-pill.maintenance {
+    background: rgba(255,176,32,0.08);
+    border-color: rgba(255,176,32,0.3);
+    color: var(--amber);
+  }
+  .live-dot.maintenance {
+    background: var(--amber);
+    animation: none;
+    box-shadow: 0 0 0 0 rgba(255,176,32,0.4);
+  }
+
+  /* Icon buttons */
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--bg-2);
+    border: 1px solid var(--line-strong);
+    color: var(--text-1);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.2s;
+  }
+  .icon-btn:hover {
+    color: var(--green-0);
+    border-color: rgba(0,255,136,0.3);
+    background: rgba(0,255,136,0.05);
+  }
+  .icon-btn.active {
+    color: var(--green-0);
+    background: rgba(0,255,136,0.1);
+    border-color: rgba(0,255,136,0.4);
+    box-shadow: 0 0 12px rgba(0,255,136,0.2);
+  }
+  .icon-btn svg { width: 16px; height: 16px; }
+
+  /* Connection banner */
+  .conn-banner {
+    background: linear-gradient(90deg, rgba(255,71,87,0.12), rgba(255,71,87,0.04));
+    border: 1px solid rgba(255,71,87,0.3);
+    border-radius: 12px;
+    padding: 12px 18px;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--red);
+    font-size: 13px;
+    font-weight: 500;
+    animation: bannerSlide 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .conn-banner[hidden] { display: none; }
+  .conn-banner-icon {
+    font-size: 18px;
+    animation: alarmBlink 1s ease-in-out infinite;
+  }
+  @keyframes bannerSlide {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ============ KIOSK / INVESTOR MODE ============ */
+  body.kiosk .icon-btn,
+  body.kiosk .voltage-toggle,
+  body.kiosk .clock {
+    /* keep these visible but slightly muted */
+  }
+  body.kiosk .rail-card[data-kiosk-hide],
+  body.kiosk .chart-card[data-kiosk-hide] {
+    display: none !important;
+  }
+  body.kiosk .section-head[data-kiosk-hide] {
+    display: none !important;
+  }
+  body.kiosk {
+    cursor: none;  /* hide cursor for TV displays */
+  }
+  body.kiosk .micro-stat-value { font-size: 22px; }
+  body.kiosk .cutoff-cell-value { font-size: 26px; }
+  body.kiosk .cutoff-effective-value { font-size: 22px; }
+  body.kiosk .section-title { font-size: 26px; }
+  body.kiosk .chart-card-title { font-size: 15px; }
+  body.kiosk .brand-title { font-size: 22px; }
+  body.kiosk .brand-logo { height: 54px; }
+  body.kiosk .cutoff-note { display: none; }
+  body.kiosk #btn-kiosk { color: var(--green-0); background: rgba(0,255,136,0.12); border-color: rgba(0,255,136,0.4); }
+  body.kiosk:hover { cursor: default; }  /* show cursor when moving */
+
+  /* Animated number transitions */
+  .micro-stat-value span,
+  .cutoff-cell-value,
+  .cutoff-effective-value span {
+    transition: color 0.3s;
+  }
+  .num-flash {
+    animation: numFlash 0.6s ease-out;
+  }
+  @keyframes numFlash {
+    0% { color: var(--green-0); text-shadow: 0 0 8px var(--green-0); }
+    100% { color: inherit; text-shadow: none; }
+  }
+
+  /* Skeleton/loading state for chart cards */
+  .chart-card.loading .chart-container::before {
+    content: 'Loading data…';
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--text-2);
+    font-size: 12px;
+    font-family: var(--font-mono);
+    background: var(--bg-2);
+    border-radius: 8px;
+  }
+  .chart-card { position: relative; }
+
+  /* ============ MAIN LAYOUT ============ */
+  .layout {
+    display: grid;
+    grid-template-columns: var(--rail-width) 1fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  /* ============ LEFT RAIL ============ */
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    position: sticky;
+    top: 20px;
+  }
+
+  /* Standard rail cards */
+  .rail-card {
+    background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    transition: border-color 0.3s;
+  }
+  .rail-card:hover { border-color: var(--line-strong); }
+
+  .rail-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .rail-card-name {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-1);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+  }
+  .rail-card-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: grid;
+    place-items: center;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid var(--line);
+  }
+  .rail-card-icon svg { width: 14px; height: 14px; }
+
+  .rail-card-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 18px;
+  }
+  .rail-card-grid.three { grid-template-columns: 1fr 1fr 1fr; gap: 10px 14px; }
+
+  .micro-stat-label {
+    font-size: 9px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    margin-bottom: 4px;
+  }
+  .micro-stat-value {
+    font-family: var(--font-mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-0);
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .micro-stat-value .u {
+    font-family: var(--font-display);
+    font-size: 11px;
+    color: var(--text-2);
+    margin-left: 3px;
+    font-weight: 500;
+  }
+  .micro-stat-value.green { color: var(--green-0); }
+  .micro-stat-value.cyan { color: var(--cyan); }
+  .micro-stat-value.purple { color: var(--purple); }
+
+  /* SOC bar */
+  .soc-row {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+  .soc-bar {
+    height: 4px;
+    background: rgba(255,255,255,0.04);
+    border-radius: 100px;
+    overflow: hidden;
+    margin-top: 8px;
+  }
+  .soc-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green-2), var(--green-0));
+    box-shadow: 0 0 10px var(--green-glow);
+    border-radius: 100px;
+    transition: width 0.6s cubic-bezier(0.16,1,0.3,1);
+  }
+
+  /* ===== CUT-OFF CARD — special styling ===== */
+  .cutoff-card {
+    background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cutoff-status-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .cutoff-status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--green-0);
+    box-shadow: 0 0 12px var(--green-0);
+    transition: all 0.3s;
+  }
+  .cutoff-status-dot.warn { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+  .cutoff-status-dot.alarm {
+    background: var(--red); box-shadow: 0 0 12px var(--red);
+    animation: alarmBlink 1s ease-in-out infinite;
+  }
+  @keyframes alarmBlink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+  .cutoff-status-text {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  /* HERO — Effective Threshold (the big number) */
+  .cutoff-hero {
+    background: linear-gradient(135deg, rgba(0,255,136,0.08), rgba(0,255,136,0.02));
+    border: 1px solid rgba(0,255,136,0.22);
+    border-radius: 12px;
+    padding: 16px 18px 18px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .cutoff-hero::before {
+    content: '';
+    position: absolute;
+    top: -40px; right: -40px;
+    width: 160px; height: 160px;
+    background: radial-gradient(circle, rgba(0,255,136,0.18), transparent 60%);
+    pointer-events: none;
+  }
+  .cutoff-hero-label {
+    font-size: 10px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.2em;
+    font-weight: 600;
+    margin-bottom: 8px;
+    position: relative;
+  }
+  .cutoff-hero-value-row {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    position: relative;
+  }
+  .cutoff-hero-value {
+    font-family: var(--font-mono);
+    font-size: 44px;
+    font-weight: 700;
+    color: var(--green-0);
+    letter-spacing: -0.03em;
+    line-height: 1;
+    text-shadow: 0 0 24px rgba(0,255,136,0.25);
+  }
+  .cutoff-hero-unit {
+    font-family: var(--font-display);
+    font-size: 14px;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+
+  /* Small reference row — From Sheet + Offset */
+  .cutoff-refs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .cutoff-ref {
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .cutoff-ref-label {
+    font-size: 9px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .cutoff-ref-value {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--cyan);
+    letter-spacing: -0.01em;
+    margin-left: auto;
+  }
+  .cutoff-ref-unit {
+    font-size: 10px;
+    color: var(--text-2);
+    font-weight: 500;
+  }
+  .cutoff-ref-input {
+    width: 56px;
+    background: var(--bg-3);
+    border: 1px solid var(--line-strong);
+    border-radius: 5px;
+    color: var(--amber);
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 700;
+    padding: 3px 6px;
+    text-align: right;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    letter-spacing: -0.01em;
+    margin-left: auto;
+  }
+  .cutoff-ref-input:focus {
+    border-color: var(--amber);
+    box-shadow: 0 0 0 2px rgba(255,176,32,0.15);
+  }
+  .cutoff-note {
+    font-size: 10px;
+    color: var(--text-2);
+    line-height: 1.5;
+    padding: 9px 12px;
+    background: rgba(255,176,32,0.04);
+    border-left: 2px solid var(--amber);
+    border-radius: 0 6px 6px 0;
+  }
+  .cutoff-note strong { color: var(--amber); font-weight: 700; }
+
+  /* ============ MAIN CONTENT ============ */
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .section-title-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .section-eyebrow {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--green-0);
+    text-transform: uppercase;
+    letter-spacing: 0.22em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-eyebrow::before {
+    content: '';
+    width: 18px;
+    height: 1px;
+    background: var(--green-0);
+    box-shadow: 0 0 4px var(--green-0);
+  }
+  .section-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-0);
+    letter-spacing: -0.02em;
+  }
+  .section-desc {
+    font-size: 12px;
+    color: var(--text-2);
+    margin-top: 4px;
+    font-weight: 400;
+  }
+
+  /* Time switcher */
+  .time-switcher {
+    display: flex;
+    gap: 3px;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .time-btn {
+    background: none;
+    border: none;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .time-btn:hover { color: var(--text-0); }
+  .time-btn.active {
+    background: linear-gradient(135deg, rgba(0,255,136,0.14), rgba(0,255,136,0.04));
+    color: var(--green-0);
+    box-shadow: inset 0 0 0 1px rgba(0,255,136,0.2);
+  }
+  .time-btn[data-window="custom"].active {
+    background: linear-gradient(135deg, rgba(0,217,255,0.14), rgba(0,217,255,0.04));
+    color: #00d9ff;
+    box-shadow: inset 0 0 0 1px rgba(0,217,255,0.2);
+  }
+
+  /* Custom date range panel */
+  .custom-range-panel {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: var(--bg-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-top: 10px;
+  }
+  .custom-range-panel.visible { display: flex; }
+  .custom-range-panel label {
+    font-size: 10px;
+    color: var(--text-2);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .custom-range-panel input[type="datetime-local"] {
+    background: var(--bg-1);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--text-0);
+    padding: 5px 9px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color-scheme: dark;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .custom-range-panel input[type="datetime-local"]:focus {
+    border-color: rgba(0,217,255,0.4);
+  }
+  .custom-range-panel .range-sep {
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .custom-range-apply {
+    background: linear-gradient(135deg, rgba(0,217,255,0.14), rgba(0,217,255,0.04));
+    border: 1px solid rgba(0,217,255,0.25);
+    color: #00d9ff;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .custom-range-apply:hover {
+    background: rgba(0,217,255,0.2);
+    border-color: rgba(0,217,255,0.5);
+  }
+  .custom-range-clear {
+    background: none;
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.2s;
+    padding: 0;
+  }
+  .custom-range-clear:hover { border-color: var(--red); color: var(--red); }
+
+  .custom-range-empty {
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: rgba(255,176,32,0.05);
+    border: 1px solid rgba(255,176,32,0.2);
+    border-radius: 10px;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--amber);
+  }
+  .custom-range-empty.visible { display: flex; }
+
+  /* Charts */
+  .charts-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  .chart-card {
+    background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 20px 14px;
+    transition: border-color 0.3s;
+  }
+  .chart-card:hover { border-color: var(--line-strong); }
+  .chart-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 8px;
+    padding-right: 76px;
+  }
+  .chart-card-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-0);
+    letter-spacing: 0.005em;
+  }
+  .chart-card-subtitle {
+    font-size: 10px;
+    color: var(--text-2);
+    margin-top: 3px;
+    font-weight: 400;
+  }
+  .chart-legend {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .chart-legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: var(--text-1);
+    font-family: var(--font-mono);
+  }
+  .chart-legend-swatch {
+    width: 10px;
+    height: 2px;
+    border-radius: 2px;
+  }
+  .chart-legend-swatch.dashed {
+    background: repeating-linear-gradient(90deg, var(--red) 0 3px, transparent 3px 5px);
+  }
+  .chart-legend-swatch.dashed-green {
+    background: repeating-linear-gradient(90deg, var(--green-0) 0 3px, transparent 3px 5px);
+  }
+  .chart-container {
+    height: 230px;
+    width: 100%;
+  }
+  .chart-container.tall {
+    height: 320px;
+  }
+
+  /* ============ EVENTS LOG ============ */
+  .events-list {
+    height: 320px;
+    overflow-y: auto;
+    margin: -4px -4px 0;
+    padding: 0 4px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--bg-4) transparent;
+  }
+  .events-list::-webkit-scrollbar { width: 6px; }
+  .events-list::-webkit-scrollbar-track { background: transparent; }
+  .events-list::-webkit-scrollbar-thumb { background: var(--bg-4); border-radius: 100px; }
+
+  .event-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--line);
+    transition: background 0.2s;
+  }
+  .event-item:hover { background: rgba(255,255,255,0.02); }
+  .event-item:last-child { border-bottom: none; }
+
+  .event-marker {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+  .event-marker.cutoff       { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+  .event-marker.error        { background: var(--red);   box-shadow: 0 0 8px var(--red);   }
+  .event-marker.info         { background: var(--cyan);  box-shadow: 0 0 8px var(--cyan);  }
+  .event-marker.maintenance  { background: #888;         box-shadow: 0 0 8px #888;          }
+
+  .event-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .event-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-0);
+    letter-spacing: 0.01em;
+    margin-bottom: 3px;
+  }
+  .event-meta {
+    font-size: 10px;
+    color: var(--text-2);
+    font-family: var(--font-mono);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .event-meta-val {
+    color: var(--text-1);
+    font-weight: 600;
+  }
+  .event-meta-val.amber { color: var(--amber); }
+  .event-meta-val.red { color: var(--red); }
+  .event-meta-val.cyan { color: var(--cyan); }
+
+  .events-empty {
+    padding: 60px 20px;
+    text-align: center;
+    color: var(--text-2);
+    font-size: 12px;
+  }
+  .events-empty-icon {
+    font-size: 28px;
+    margin-bottom: 10px;
+    color: var(--green-1);
+    opacity: 0.5;
+  }
+
+  /* ============ CONFIG PANEL ============ */
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: -2px;
+  }
+  .config-item {
+    background: rgba(255,255,255,0.015);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    transition: border-color 0.2s;
+  }
+  .config-item:hover { border-color: var(--line-strong); }
+  .config-item-label {
+    font-size: 9px;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    margin-bottom: 4px;
+    line-height: 1.2;
+  }
+  .config-item-value {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-0);
+    letter-spacing: -0.01em;
+    line-height: 1;
+  }
+  .config-item-value .u {
+    font-family: var(--font-display);
+    font-size: 11px;
+    color: var(--text-2);
+    margin-left: 3px;
+    font-weight: 500;
+  }
+  .config-item-value.green { color: var(--green-0); }
+  .config-item-value.cyan  { color: var(--cyan); }
+
+  .config-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    font-size: 10px;
+    color: var(--text-2);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .config-footer-val {
+    font-family: var(--font-mono);
+    color: var(--text-1);
+    font-weight: 600;
+  }
+
+  /* Wide chart layout for Section 03 — 60/40 split */
+  .charts-row.split-60-40 {
+    grid-template-columns: 1.5fr 1fr;
+  }
+  /* Wide chart layout for Section 04 — wind rose + log + config */
+  .charts-row.split-50-50 {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  
+  /* ============ CHART FULLSCREEN MODAL ============ */
+  .chart-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 36px;
+    animation: modalIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .chart-modal[hidden] { display: none; }
+  @keyframes modalIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .chart-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(6, 8, 10, 0.85);
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .chart-modal-content {
+    position: relative;
+    background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+    border: 1px solid var(--line-strong);
+    border-radius: 18px;
+    padding: 24px 28px;
+    width: min(1400px, 95vw);
+    height: min(800px, 90vh);
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.6), 0 0 60px rgba(0,255,136,0.08);
+  }
+  .chart-modal-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .chart-modal-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text-0);
+    letter-spacing: -0.01em;
+  }
+  .chart-modal-subtitle {
+    font-size: 11px;
+    color: var(--text-2);
+    margin-top: 4px;
+  }
+  .chart-modal-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--bg-3);
+    border: 1px solid var(--line-strong);
+    color: var(--text-1);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.2s;
+  }
+  .chart-modal-close:hover {
+    color: var(--red);
+    border-color: rgba(255,71,87,0.3);
+  }
+  .chart-modal-close svg { width: 16px; height: 16px; }
+  .chart-modal-body {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+  }
+
+  /* Expand button on each chart card */
+  .chart-expand-btn {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.2s;
+    z-index: 2;
+    padding: 0;
+  }
+  .chart-expand-btn:hover {
+    background: rgba(0,255,136,0.08);
+    border-color: rgba(0,255,136,0.3);
+    color: var(--green-0);
+    transform: scale(1.05);
+  }
+  .chart-expand-btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  /* Minimize button on each chart card */
+  .chart-minimize-btn {
+    position: absolute;
+    top: 14px;
+    right: 46px;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--line);
+    color: var(--text-2);
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: all 0.2s;
+    z-index: 2;
+    padding: 0;
+  }
+  .chart-minimize-btn:hover {
+    background: rgba(0,217,255,0.08);
+    border-color: rgba(0,217,255,0.3);
+    color: #00d9ff;
+    transform: scale(1.05);
+  }
+  .chart-minimize-btn svg { width: 13px; height: 13px; }
+
+  /* Minimized card state */
+  .chart-card.minimized .chart-container,
+  .chart-card.minimized .chart-legend,
+  .chart-card.minimized .chart-card-subtitle,
+  .chart-card.minimized .chart-expand-btn { display: none; }
+  .chart-card.minimized .chart-card-head { margin-bottom: 0; padding-right: 30px; }
+  .chart-card.minimized .chart-minimize-btn { right: 10px; top: 10px; }
+
+  /* Minimized tray at page bottom */
+  #minimized-section {
+    padding: 4px 32px 28px;
+    display: none;
+  }
+  #minimized-section-label {
+    font-size: 10px;
+    color: var(--text-2);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  #minimized-tray {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  #minimized-tray .chart-card {
+    width: 200px;
+    padding: 10px 14px;
+    flex-shrink: 0;
+  }
+
+  /* ============ ANIMATIONS ============ */
+  .reveal {
+    opacity: 0;
+    transform: translateY(8px);
+    animation: reveal 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+  @keyframes reveal { to { opacity: 1; transform: translateY(0); } }
+  .reveal-1 { animation-delay: 0.04s; }
+  .reveal-2 { animation-delay: 0.10s; }
+  .reveal-3 { animation-delay: 0.16s; }
+  .reveal-4 { animation-delay: 0.22s; }
+  .reveal-5 { animation-delay: 0.28s; }
+  .reveal-6 { animation-delay: 0.34s; }
+
+  /* Data-fresh flash effect */
+  @keyframes dataFresh {
+    0%   { box-shadow: inset 0 0 0 1px rgba(0,255,136,0.5), 0 0 20px rgba(0,255,136,0.2); }
+    100% { box-shadow: inset 0 0 0 1px transparent, 0 0 0 transparent; }
+  }
+  .fresh { animation: dataFresh 1.5s ease-out; }
+
+  
+  /* ============ BOOT LOADING OVERLAY ============ */
+  .boot-overlay {
+    position: fixed;
+    inset: 0;
+    background: var(--bg-0);
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 28px;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+  }
+  .boot-overlay.done {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* Animated wind turbine SVG */
+  .boot-turbine {
+    width: 120px;
+    height: 120px;
+    position: relative;
+  }
+  .boot-turbine .pole {
+    fill: var(--green-2);
+    opacity: 0.4;
+  }
+  .boot-turbine .hub {
+    fill: var(--green-0);
+    filter: drop-shadow(0 0 12px var(--green-glow));
+  }
+  .boot-turbine .blades {
+    transform-origin: 60px 50px;
+    animation: bootSpin 0.8s linear infinite;
+  }
+  .boot-turbine .blade {
+    fill: var(--green-0);
+    opacity: 0.85;
+  }
+  @keyframes bootSpin {
+    to { transform: rotate(360deg); }
+  }
+
+  /* Booting terminal log */
+  .boot-log {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-1);
+    width: min(420px, 80vw);
+    height: 120px;
+    overflow: hidden;
+    position: relative;
+  }
+  .boot-log-line {
+    opacity: 0;
+    transform: translateY(6px);
+    animation: bootLineIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    margin-bottom: 4px;
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+  }
+  .boot-log-line .tag {
+    color: var(--green-0);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    font-weight: 700;
+    min-width: 50px;
+  }
+  .boot-log-line .tag.warn { color: var(--amber); }
+  .boot-log-line .tag.ok { color: var(--green-0); }
+  .boot-log-line .msg { color: var(--text-1); }
+  .boot-log-line .cursor {
+    display: inline-block;
+    width: 7px;
+    height: 12px;
+    background: var(--green-0);
+    margin-left: 4px;
+    animation: bootBlink 0.8s steps(2) infinite;
+    vertical-align: middle;
+  }
+  @keyframes bootLineIn {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bootBlink {
+    50% { opacity: 0; }
+  }
+
+  /* Boot title */
+  .boot-title {
+    font-family: var(--font-display);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-2);
+    text-transform: uppercase;
+    letter-spacing: 0.3em;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .boot-title-bar {
+    width: 30px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--green-0), transparent);
+    animation: bootSweep 1.6s ease-in-out infinite;
+  }
+  @keyframes bootSweep {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 1; }
+  }
+
+  /* Progress bar at the bottom */
+  .boot-progress {
+    width: min(420px, 80vw);
+    height: 2px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 100px;
+    overflow: hidden;
+    position: relative;
+  }
+  .boot-progress::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--green-0), transparent);
+    animation: bootProgress 1.8s ease-in-out infinite;
+  }
+  @keyframes bootProgress {
+    0%   { transform: translateX(-100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  /* Responsive */
+  @media (max-width: 1300px) {
+    .layout { grid-template-columns: 1fr; }
+    .rail { position: static; flex-direction: row; flex-wrap: wrap; }
+    .rail-card, .cutoff-card { flex: 1 1 280px; }
+    .charts-row { grid-template-columns: repeat(2, 1fr); }
+    .charts-row.split-60-40 { grid-template-columns: 1fr; }
+    .charts-row.split-50-50 { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 800px) {
+    .charts-row, .charts-row.split-60-40, .charts-row.split-50-50 { grid-template-columns: 1fr; }
+    .rail-card, .cutoff-card { flex: 1 1 100%; }
+    .topbar { flex-direction: column; align-items: flex-start; }
+    .config-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== BOOT LOADING OVERLAY ===== -->
+<div class="boot-overlay" id="boot-overlay">
+  <div class="boot-title">
+    <span class="boot-title-bar"></span>
+    <span>Initializing Monitoring System</span>
+    <span class="boot-title-bar"></span>
+  </div>
+
+  <svg class="boot-turbine" viewBox="0 0 120 120">
+    <!-- pole -->
+    <rect class="pole" x="58" y="50" width="4" height="65" rx="1"/>
+    <!-- blades — spinning group -->
+    <g class="blades">
+      <ellipse class="blade" cx="60" cy="14" rx="3.5" ry="38" transform="rotate(0 60 50)"/>
+      <ellipse class="blade" cx="60" cy="14" rx="3.5" ry="38" transform="rotate(120 60 50)"/>
+      <ellipse class="blade" cx="60" cy="14" rx="3.5" ry="38" transform="rotate(240 60 50)"/>
+    </g>
+    <!-- hub -->
+    <circle class="hub" cx="60" cy="50" r="6"/>
+  </svg>
+
+  <div class="boot-log" id="boot-log">
+    <!-- log lines added by JS -->
+  </div>
+
+  <div class="boot-progress"></div>
+</div>
+
+<div class="app">
+  <!-- ===== TOP BAR ===== -->
+  <header class="topbar reveal">
+    <div class="brand">
+      <img class="brand-logo" src="data:image/jpeg;base64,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" alt="Planet Material Labs" />
+      <div class="brand-divider"></div>
+      <div class="brand-text">
+        <span class="brand-title">Wind Turbine Dashboard</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="voltage-badge-display" id="voltage-badge" title="Auto-detected from battery voltage">
+        <span class="voltage-badge-label">SYSTEM</span>
+        <span class="voltage-badge-value" id="voltage-badge-value">—</span>
+      </div>
+      <div class="clock">
+        <span class="clock-label">IST</span>
+        <span id="clock-time">—</span>
+      </div>
+      <div class="live-pill" id="live-pill">
+        <span class="live-dot" id="live-dot"></span>
+        <span id="live-pill-text">LIVE · <span id="last-update">0s</span></span>
+      </div>
+      <button class="icon-btn" id="btn-kiosk" title="Toggle Investor / Kiosk Mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2"/>
+          <line x1="8" y1="21" x2="16" y2="21"/>
+          <line x1="12" y1="17" x2="12" y2="21"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-fullscreen" title="Toggle fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
+          <path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3"/>
+          <path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Connection status banner — hidden when healthy -->
+  <div class="conn-banner" id="conn-banner" hidden>
+    <span class="conn-banner-icon">⚠</span>
+    <span class="conn-banner-text" id="conn-banner-text">Reconnecting to data source…</span>
+  </div>
+
+  <!-- ===== MAIN LAYOUT ===== -->
+  <div class="layout">
+    <!-- ===== LEFT RAIL — STICKY LIVE STATUS ===== -->
+    <aside class="rail">
+
+      <!-- WIND TURBINE CARD -->
+      <div class="rail-card reveal reveal-1">
+        <div class="rail-card-head">
+          <span class="rail-card-name">Wind Turbine</span>
+          <div class="rail-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="2"/>
+              <path d="M12 10V2"/>
+              <path d="M12 14l-6.93 4"/>
+              <path d="M12 14l6.93 4"/>
+            </svg>
+          </div>
+        </div>
+        <div class="rail-card-grid">
+          <div>
+            <div class="micro-stat-label">Wind Speed</div>
+            <div class="micro-stat-value cyan"><span id="wind-ms">—</span><span class="u">m/s</span></div>
+          </div>
+          <div>
+            <div class="micro-stat-label">Blade RPM</div>
+            <div class="micro-stat-value green" id="wind-rpm">—</div>
+          </div>
+          <div>
+            <div class="micro-stat-label">Gen. Voltage</div>
+            <div class="micro-stat-value"><span id="wind-v">—</span><span class="u">V</span></div>
+          </div>
+          <div>
+            <div class="micro-stat-label">Power</div>
+            <div class="micro-stat-value"><span id="wind-w">—</span><span class="u">W</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATTERY CARD -->
+      <div class="rail-card reveal reveal-3">
+        <div class="rail-card-head">
+          <span class="rail-card-name">Battery</span>
+          <div class="rail-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="7" width="16" height="10" rx="2"/>
+              <line x1="22" y1="11" x2="22" y2="13"/>
+            </svg>
+          </div>
+        </div>
+        <div class="rail-card-grid">
+          <div>
+            <div class="micro-stat-label">Voltage</div>
+            <div class="micro-stat-value"><span id="bat-v">—</span><span class="u">V</span></div>
+          </div>
+          <div>
+            <div class="micro-stat-label">State of Charge</div>
+            <div class="micro-stat-value green" id="bat-soc">—%</div>
+          </div>
+          <div class="soc-row" style="grid-column: 1 / -1;">
+            <div class="soc-bar"><div class="soc-bar-fill" id="bat-soc-bar" style="width:0%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUT-OFF CARD -->
+      <div class="cutoff-card reveal reveal-4">
+        <div class="rail-card-head">
+          <span class="rail-card-name">Cut-off Speed</span>
+          <div class="rail-card-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="#ffb020" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+            </svg>
+          </div>
+        </div>
+
+        <div class="cutoff-status-row">
+          <span class="cutoff-status-dot" id="cutoff-dot"></span>
+          <span class="cutoff-status-text" id="cutoff-status-text">Normal</span>
+        </div>
+
+        <!-- HERO: effective threshold -->
+        <div class="cutoff-hero">
+          <div class="cutoff-hero-label">Effective Threshold</div>
+          <div class="cutoff-hero-value-row">
+            <span class="cutoff-hero-value" id="cutoff-effective">—</span>
+            <span class="cutoff-hero-unit">m/s</span>
+          </div>
+        </div>
+
+        <!-- Smaller reference row -->
+        <div class="cutoff-refs">
+          <div class="cutoff-ref">
+            <span class="cutoff-ref-label">From Sheet</span>
+            <span class="cutoff-ref-value" id="cutoff-live">—</span>
+            <span class="cutoff-ref-unit">m/s</span>
+          </div>
+          <div class="cutoff-ref">
+            <span class="cutoff-ref-label">Offset</span>
+            <input type="number" class="cutoff-ref-input" id="cutoff-offset" value="0.0" step="0.5">
+            <span class="cutoff-ref-unit">m/s</span>
+          </div>
+        </div>
+
+        <div class="cutoff-note">
+          <strong>NOTE:</strong> Live value is read from the Google Sheet. Offset is applied to thresholds globally for all users — it does <strong>not</strong> change the turbine setting.
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== MAIN CONTENT ===== -->
+    <main class="main">
+
+      <!-- TIME-SERIES SECTION -->
+      <div class="section-head reveal reveal-2">
+        <div class="section-title-wrap">
+          <div class="section-eyebrow">Section 01 · Trends</div>
+          <div class="section-title">Time-Series</div>
+          <div class="section-desc">Track how generation, wind, and RPM evolve through the day.</div>
+        </div>
+        <div class="time-switcher">
+          <button class="time-btn" data-window="1h">1H</button>
+          <button class="time-btn active" data-window="6h">6H</button>
+          <button class="time-btn" data-window="24h">24H</button>
+          <button class="time-btn" data-window="7d">7D</button>
+          <button class="time-btn" data-window="30d">30D</button>
+          <button class="time-btn" data-window="custom">Custom</button>
+        </div>
+      </div>
+
+      <div class="custom-range-panel" id="custom-range-panel">
+        <label>From</label>
+        <input type="datetime-local" id="range-start" />
+        <span class="range-sep">→</span>
+        <label>To</label>
+        <input type="datetime-local" id="range-end" />
+        <button class="custom-range-apply" id="range-apply">Apply</button>
+        <button class="custom-range-clear" id="range-clear" title="Clear custom range">✕</button>
+      </div>
+      <div class="custom-range-empty" id="custom-range-empty">
+        ⚠ No data found for this range — the sheet may not have records going that far back. Try a more recent window.
+      </div>
+
+      <section class="charts-row reveal reveal-2">
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Power Generation</div>
+              <div class="chart-card-subtitle">Turbine output over time</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00ff88;"></span>Power</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-power"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Wind Speed &amp; RPM</div>
+              <div class="chart-card-subtitle">Dual-axis correlation</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00d9ff;"></span>m/s</div>
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00ff88;"></span>RPM</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-wind-rpm"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Wind vs Cut-off</div>
+              <div class="chart-card-subtitle">Above threshold = generating · below = idle</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00d9ff;"></span>Wind</div>
+              <div class="chart-legend-item"><span class="chart-legend-swatch dashed-green"></span>Cut-off</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-cutoff"></div>
+        </div>
+      </section>
+
+      <!-- PERFORMANCE CURVES SECTION -->
+      <div class="section-head reveal reveal-4" style="margin-top: 14px;">
+        <div class="section-title-wrap">
+          <div class="section-eyebrow">Section 02 · Characteristics</div>
+          <div class="section-title">Performance Curves</div>
+          <div class="section-desc">Binned-average curves derived from the operating data — turbine response characteristics.</div>
+        </div>
+      </div>
+
+      <section class="charts-row reveal reveal-4">
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">RPM vs Wind Speed</div>
+              <div class="chart-card-subtitle">Blade response curve · 0.5 m/s bins</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-rpm-wind"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Voltage vs RPM</div>
+              <div class="chart-card-subtitle">Generator characteristic · 25 RPM bins</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-rpm-volt"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Voltage vs Wind Speed</div>
+              <div class="chart-card-subtitle">End-to-end conversion · 0.5 m/s bins</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-wind-volt"></div>
+        </div>
+      </section>
+
+      <!-- ========== SECTION 03 · VARIABILITY (envelope curves) ========== -->
+      <div class="section-head reveal reveal-5" style="margin-top: 14px;">
+        <div class="section-title-wrap">
+          <div class="section-eyebrow">Section 03 · Variability</div>
+          <div class="section-title">Performance Curves with Min/Max</div>
+          <div class="section-desc">Operational envelope showing min, mean, and max in each bin — IEC 61400-style.</div>
+        </div>
+      </div>
+
+      <section class="charts-row reveal reveal-5">
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">RPM vs Wind Speed</div>
+              <div class="chart-card-subtitle">Min–max envelope · 0.5 m/s bins</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:rgba(201,168,106,0.5);height:8px;"></span>Min – Max</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-rpm-wind-env"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Voltage vs RPM</div>
+              <div class="chart-card-subtitle">Min–max envelope · 25 RPM bins</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:rgba(201,122,142,0.5);height:8px;"></span>Min – Max</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-rpm-volt-env"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Voltage vs Wind Speed</div>
+              <div class="chart-card-subtitle">Min–max envelope · 0.5 m/s bins</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:rgba(106,168,156,0.5);height:8px;"></span>Min – Max</div>
+            </div>
+          </div>
+          <div class="chart-container" id="chart-wind-volt-env"></div>
+        </div>
+      </section>
+
+            <!-- ========== SECTION 03 · BATTERY & ENERGY ========== -->
+      <div class="section-head reveal reveal-5" style="margin-top: 14px;">
+        <div class="section-title-wrap">
+          <div class="section-eyebrow">Section 04 · Storage &amp; Yield</div>
+          <div class="section-title">Battery &amp; Energy</div>
+          <div class="section-desc">Charge state over time and daily energy production across the last 30 days.</div>
+        </div>
+      </div>
+
+      <section class="charts-row split-60-40 reveal reveal-5">
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Battery Voltage &amp; SOC</div>
+              <div class="chart-card-subtitle">Dual-axis · charge / discharge cycles</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00ff88;"></span>V</div>
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#ffb020;"></span>SOC%</div>
+            </div>
+          </div>
+          <div class="chart-container tall" id="chart-battery"></div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Daily Energy · Last 30 Days</div>
+              <div class="chart-card-subtitle">kWh generated per day · today highlighted</div>
+            </div>
+            <div class="chart-legend">
+              <div class="chart-legend-item"><span class="chart-legend-swatch" style="background:#00ff88;"></span>kWh</div>
+            </div>
+          </div>
+          <div class="chart-container tall" id="chart-daily-energy"></div>
+        </div>
+      </section>
+
+      <!-- ========== SECTION 04 · WIND ANALYSIS ========== -->
+      <div class="section-head reveal reveal-6" data-kiosk-hide style="margin-top: 14px;">
+        <div class="section-title-wrap">
+          <div class="section-eyebrow">Section 05 · Diagnostics</div>
+          <div class="section-title">Wind Analysis &amp; System</div>
+          <div class="section-desc">Direction distribution, recent events, and controller configuration.</div>
+        </div>
+      </div>
+
+      <section class="charts-row split-50-50 reveal reveal-6" data-kiosk-hide>
+        <!-- Wind Rose -->
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Wind Direction</div>
+              <div class="chart-card-subtitle">Directional distribution · colour intensity = wind speed</div>
+            </div>
+          </div>
+          <div class="chart-container tall" id="chart-rose"></div>
+        </div>
+
+        <!-- Events Log -->
+        <div class="chart-card">
+          <div class="chart-card-head">
+            <div>
+              <div class="chart-card-title">Recent Events</div>
+              <div class="chart-card-subtitle">Cut-off events &amp; controller errors</div>
+            </div>
+          </div>
+          <div class="events-list" id="events-list">
+            <!-- populated by JS -->
+          </div>
+        </div>
+
+
+      </section>
+
+      <div id="minimized-section">
+        <div id="minimized-section-label">Minimized Charts</div>
+        <div id="minimized-tray"></div>
+      </div>
+
+    </main>
+  </div>
+</div>
+
+<!-- ===== CHART FULLSCREEN MODAL ===== -->
+<div class="chart-modal" id="chart-modal" hidden>
+  <div class="chart-modal-backdrop" id="chart-modal-backdrop"></div>
+  <div class="chart-modal-content">
+    <div class="chart-modal-head">
+      <div>
+        <div class="chart-modal-title" id="chart-modal-title">—</div>
+        <div class="chart-modal-subtitle" id="chart-modal-subtitle">Press Esc or click outside to close</div>
+      </div>
+      <button class="chart-modal-close" id="chart-modal-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="chart-modal-body" id="chart-modal-body"></div>
+  </div>
+</div>
+
+<script>
+/* ===========================================================
+   ⚙️  CONFIG — change these in one place
+=========================================================== */
+const CONFIG = {
+  // 👉 PASTE YOUR APPS SCRIPT URL HERE (the /exec URL, no params)
+  API_URL: 'https://script.google.com/macros/s/AKfycbywKphaC_Yw0S-yzs0SX2m8iSkl6S60vuHngnDddsBV3dT46BACWIk1aws39P7a0Hm64Q/exec',
+
+  // If true, dashboard uses fake data (for offline testing).
+  // Set to false to use real data from API_URL above.
+  USE_MOCK_DATA: false,
+
+  DEFAULT_VOLTAGE: 48,         // 48 or 24
+  REFRESH_INTERVAL_MS: 60000,  // 1 minute
+};
+
+/* ===========================================================
+   SAFE STORAGE — localStorage throws in sandboxed iframes
+=========================================================== */
+const safeStorage = {
+  get(key, fallback) {
+    try { return localStorage.getItem(key) ?? fallback; }
+    catch (e) { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, value); }
+    catch (e) { /* silently ignore — sandboxed env */ }
+  }
+};
+
+/* ===========================================================
+   GLOBAL ERROR HANDLER — surface real error messages
+=========================================================== */
+window.addEventListener('error', (e) => {
+  console.warn('[Dashboard error]', e.message, 'at', e.filename + ':' + e.lineno, e.error);
+});
+
+/* ===========================================================
+   BOOT OVERLAY — quirky loading sequence
+=========================================================== */
+(function bootSequence() {
+  const overlay = document.getElementById('boot-overlay');
+  const log = document.getElementById('boot-log');
+  if (!overlay || !log) return;
+
+  const lines = [
+    { tag: 'BOOT', tagClass: '', msg: 'MPPT controller link… established' },
+    { tag: 'AUTH', tagClass: '', msg: 'Reading service registry…' },
+    { tag: 'NET',  tagClass: '', msg: 'Fetching latest snapshot from sheet' },
+    { tag: 'CAL',  tagClass: 'warn', msg: 'Loading shared calibration offset' },
+    { tag: 'PLOT', tagClass: '', msg: 'Compiling time-series · binning curves' },
+    { tag: 'OK',   tagClass: 'ok', msg: 'All systems nominal — turbine online' }
+  ];
+
+  let i = 0;
+  const addLine = () => {
+    if (i >= lines.length) return;
+    const l = lines[i++];
+    const div = document.createElement('div');
+    div.className = 'boot-log-line';
+    div.innerHTML = `<span class="tag ${l.tagClass}">${l.tag}</span><span class="msg">${l.msg}${i===lines.length?'<span class="cursor"></span>':''}</span>`;
+    log.appendChild(div);
+    // Auto-scroll
+    log.scrollTop = log.scrollHeight;
+    // Keep only the last 5 visible
+    while (log.children.length > 5) log.removeChild(log.firstChild);
+  };
+
+  // Stagger the lines
+  addLine();
+  const interval = setInterval(() => {
+    addLine();
+    if (i >= lines.length) clearInterval(interval);
+  }, 250);
+
+  // Dismiss after minimum 1.8s + when first data is ready
+  // We export a function so the data loader can signal completion
+  window.__bootDone = false;
+  window.dismissBoot = () => {
+    if (window.__bootDone) return;
+    window.__bootDone = true;
+    setTimeout(() => overlay.classList.add('done'), 200);
+  };
+  // Failsafe: dismiss after 4s even if data never loads
+  setTimeout(() => window.dismissBoot(), 4000);
+})();
+
+
+/* ===========================================================
+   STATE
+=========================================================== */
+let state = {
+  systemVoltage: parseInt(safeStorage.get('pml_sys_voltage', CONFIG.DEFAULT_VOLTAGE)),
+  cutoffLive: 14.0,    // pulled from sheet (mock: 14 ± a little drift)
+  cutoffOffset: 0.0,   // user's local offset
+  currentWindow: '6h',
+  currentData: null,
+  maintenanceWindows: [],   // [{start: ms, end: ms|null, reason: string}]
+  customRange: null          // { start: ms, end: ms } when custom window is active
+};
+
+/* ===========================================================
+   MOCK DATA — column names match the Google Sheet exactly
+   Realtime:    Bat_V, Bat_I, Bat_SOC, Bat_Temp,
+                Wind_V, Wind_I, Wind_RPM_MPPT, Error_Code
+   Power:       Wind_W, Wind_Speed_ms
+   Cut-off:     Cutoff_Speed (m/s)  ← drives state.cutoffLive
+=========================================================== */
+const TIME_WINDOWS = {
+  '1h':  { points: 60,  stepMin: 1   },
+  '6h':  { points: 72,  stepMin: 5   },
+  '24h': { points: 96,  stepMin: 15  },
+  '7d':  { points: 168, stepMin: 60  },
+  '30d': { points: 180, stepMin: 240 }
+};
+
+function generateMockData(windowKey) {
+  const cfg = TIME_WINDOWS[windowKey];
+  const now = Date.now();
+  const points = [];
+  const systemV = state.systemVoltage;
+  const batRange = systemV === 48 ? { base: 48, swing: 4 } : { base: 24, swing: 2 };
+
+  for (let i = cfg.points - 1; i >= 0; i--) {
+    const t = now - i * cfg.stepMin * 60 * 1000;
+    const hourly = 3 * Math.sin(t / 3600000);
+    const halfHr = 2 * Math.sin(t / 1800000);
+    const wind_ms = Math.max(0, 7 + hourly + halfHr + (Math.random() - 0.5) * 2);
+    const cutIn = 3.0;
+    const wind_rpm = wind_ms > cutIn ? Math.round((wind_ms - cutIn) * 65 + Math.random() * 25) : 0;
+    // Voltage cap scales with system V (max ~60 for 48V, ~30 for 24V)
+    const vCap = systemV === 48 ? 60 : 30;
+    const wind_v = wind_rpm > 0 ? +Math.min(vCap, wind_rpm * (vCap/450) + Math.random() * 1.5).toFixed(1) : 0;
+    const wind_i = wind_v > 0 ? +((wind_v / systemV) * (1.5 + Math.random() * 0.8)).toFixed(2) : 0;
+    const wind_w = Math.round(wind_v * wind_i);
+    const bat_v = +(batRange.base + Math.sin(t/7200000) * batRange.swing/2 + (Math.random() - 0.5) * 0.3).toFixed(1);
+    // SOC oscillates 30-90% with charge/discharge cycles
+    const bat_soc = Math.round(60 + 25 * Math.sin(t/14400000) + (Math.random() - 0.5) * 3);
+    // Wind direction — slowly rotating with some randomness
+    const wind_dir = Math.round((180 + 60 * Math.sin(t/10800000) + (Math.random() - 0.5) * 30 + 360) % 360);
+
+    points.push({ t, wind_ms: +wind_ms.toFixed(2), wind_rpm, wind_v, wind_i, wind_w, bat_v, bat_soc, wind_dir });
+  }
+  return points;
+}
+
+/* ===========================================================
+   STAGE B MOCK DATA — daily energy, events, config
+=========================================================== */
+function generateDailyEnergy() {
+  // Last 30 days of energy production (kWh)
+  const days = [];
+  const now = new Date();
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date(now);
+    d.setDate(d.getDate() - i);
+    d.setHours(0, 0, 0, 0);
+    // Base ~15 kWh, weekly variation, weather noise
+    const base = 15 + 4 * Math.sin(i / 4) + (Math.random() - 0.5) * 5;
+    days.push({
+      date: d.getTime(),
+      kwh: Math.max(0, +base.toFixed(1)),
+      isToday: i === 0
+    });
+  }
+  return days;
+}
+
+function generateWindRose(points) {
+  // Bucket wind direction into 16 cardinal sectors (22.5° each)
+  // and 4 speed bands. Returns sectors × bands.
+  const SECTORS = 16;
+  const BANDS = [
+    { max: 3, label: '0–3 m/s',  color: '#1a5d4a' },
+    { max: 6, label: '3–6 m/s',  color: '#00a35a' },
+    { max: 9, label: '6–9 m/s',  color: '#00d672' },
+    { max: 99, label: '9+ m/s',  color: '#00ff88' }
+  ];
+  const sectorCounts = Array(SECTORS).fill(null).map(() => Array(BANDS.length).fill(0));
+
+  points.filter(p => p.wind_ms > 0.5).forEach(p => {
+    const sectorIdx = Math.floor(((p.wind_dir + 11.25) % 360) / 22.5);
+    const bandIdx = BANDS.findIndex(b => p.wind_ms < b.max);
+    sectorCounts[sectorIdx][bandIdx >= 0 ? bandIdx : BANDS.length - 1]++;
+  });
+
+  // Normalize to percentages
+  const total = points.filter(p => p.wind_ms > 0.5).length || 1;
+  const sectorPct = sectorCounts.map(bands => bands.map(c => +(c / total * 100).toFixed(2)));
+  return { sectorPct, bands: BANDS };
+}
+
+function generateEvents() {
+  const events = [];
+  const now = Date.now();
+  // Generate 12-15 realistic events spread over last few days
+  for (let i = 0; i < 14; i++) {
+    const hoursAgo = i * 4 + Math.random() * 3;
+    const t = now - hoursAgo * 3600 * 1000;
+    const rnd = Math.random();
+    if (rnd < 0.5) {
+      // Cut-off event
+      events.push({
+        t, type: 'cutoff',
+        title: 'Wind cut-off triggered',
+        wind: +(14 + Math.random() * 4).toFixed(1),
+        duration: Math.round(3 + Math.random() * 12)
+      });
+    } else if (rnd < 0.7) {
+      // Error event
+      const codes = [
+        { code: 2, msg: 'Battery over-discharge' },
+        { code: 3, msg: 'Generator over-voltage' },
+        { code: 5, msg: 'Communication timeout' },
+        { code: 7, msg: 'Sensor read fault' }
+      ];
+      const e = codes[Math.floor(Math.random() * codes.length)];
+      events.push({ t, type: 'error', title: e.msg, code: e.code });
+    } else {
+      // Info event
+      events.push({
+        t, type: 'info',
+        title: 'Mode change',
+        detail: ['Float → Boost', 'Boost → Float', 'Normal → Equalize'][Math.floor(Math.random()*3)]
+      });
+    }
+  }
+  return events.sort((a, b) => b.t - a.t);  // newest first
+}
+
+function generateConfig() {
+  const sysV = state.systemVoltage;
+  return {
+    lowV:   sysV === 48 ? 42.0 : 21.0,
+    floatV: sysV === 48 ? 56.4 : 27.6,
+    boostV: sysV === 48 ? 60.6 : 30.3,
+    cutIn:  3.0,
+    ratedP: 1500,
+    batType: 'AGM',
+    updated: new Date(Date.now() - 86400000 * 3)  // 3 days ago
+  };
+}
+
+/* ===========================================================
+   REAL DATA — Apps Script API client
+   These functions fetch from your Google Sheet via Apps Script.
+   They return data in the SAME SHAPE as the mock generators
+   above, so the rest of the dashboard doesn't care which is which.
+=========================================================== */
+
+async function apiFetch(endpoint, params) {
+  if (!CONFIG.API_URL) throw new Error('API_URL not set');
+  let url = CONFIG.API_URL + '?endpoint=' + endpoint;
+  if (params) {
+    for (const key in params) url += '&' + key + '=' + encodeURIComponent(params[key]);
+  }
+  const res = await fetch(url, { method: 'GET', mode: 'cors' });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const json = await res.json();
+  if (!json.ok) throw new Error(json.error || 'API returned ok:false');
+  return json.data;
+}
+
+/* Convert Apps Script /history response → dashboard point array.
+   The API returns three parallel arrays (realtime, power, ext_sensors);
+   we merge them by timestamp into the same shape that generateMockData
+   returns: { t, wind_ms, wind_rpm, wind_v, wind_i, wind_w, bat_v, bat_soc, wind_dir }
+*/
+function transformHistory(apiData) {
+  const points = [];
+  const rt = apiData.realtime || [];
+  const pw = apiData.power || [];
+  const ext = apiData.ext_sensors || [];
+
+  // Build maps by timestamp for fast joining
+  const pwMap = new Map(pw.map(p => [p.t, p]));
+  const extMap = new Map(ext.map(e => [e.t, e]));
+
+  for (const r of rt) {
+    if (!r.t) continue;
+    const tMs = new Date(r.t).getTime();
+    if (isNaN(tMs)) continue;
+    const p = pwMap.get(r.t) || {};
+    const e = extMap.get(r.t) || {};
+
+    // Prefer ext_sensors for wind speed/direction (it's the proper anemometer)
+    // Fall back to Power tab's Wind_Speed_ms if no ext data yet
+    const wind_ms = (e.wind_ms != null) ? e.wind_ms : (p.wind_ms != null ? p.wind_ms : 0);
+    const wind_dir = (e.wind_dir != null) ? e.wind_dir : 0;
+    const blade_rpm = (e.blade_rpm != null) ? e.blade_rpm : 0;
+
+    points.push({
+      t: tMs,
+      wind_ms: +(wind_ms || 0).toFixed(2),
+      wind_rpm: r.wind_rpm || blade_rpm || 0,
+      wind_v: r.wind_v || 0,
+      wind_i: r.wind_i || 0,
+      wind_w: p.wind_w || 0,
+      bat_v: r.bat_v || 0,
+      bat_soc: r.bat_soc || 0,
+      wind_dir: wind_dir
+    });
+  }
+
+  // Inject zero-value boundary points at maintenance window edges so
+  // chart lines visibly dip to zero during maintenance instead of
+  // drawing a flat bridge across the gap.
+  for (const w of (apiData.maintenance_windows || [])) {
+    const startMs = new Date(w.start).getTime();
+    const endMs   = w.end ? new Date(w.end).getTime() : null;
+    const zeroAt  = t => ({
+      t, _maintenance: true,
+      wind_ms: 0, wind_rpm: 0, wind_v: 0, wind_i: 0, wind_w: 0,
+      bat_v: null, bat_soc: null, wind_dir: 0
+    });
+    points.push(zeroAt(startMs));
+    if (endMs !== null) points.push(zeroAt(endMs));
+  }
+
+  return points.sort((a, b) => a.t - b.t);
+}
+
+/* Fetch history for the current time window */
+async function fetchHistory(windowKey) {
+  let hours;
+  if (state.customRange) {
+    // Fetch from start of custom range to now, then filter client-side.
+    // No hard cap — let the Apps Script row limit determine how far back data exists.
+    hours = Math.ceil((Date.now() - state.customRange.start) / 3600000) + 1;
+  } else {
+    const hoursMap = { '1h': 1, '6h': 6, '24h': 24, '7d': 168, '30d': 720 };
+    hours = hoursMap[windowKey] || 6;
+  }
+  const data = await apiFetch('history', { hours });
+  // Store maintenance windows in state before transforming
+  state.maintenanceWindows = (data.maintenance_windows || []).map(w => ({
+    start:  new Date(w.start).getTime(),
+    end:    w.end ? new Date(w.end).getTime() : null,
+    reason: w.reason || ''
+  }));
+  const points = transformHistory(data);
+  // If custom range, filter to exact [start, end] window
+  if (state.customRange) {
+    return points.filter(p => p.t >= state.customRange.start && p.t <= state.customRange.end);
+  }
+  return points;
+}
+
+/* Fetch the snapshot — gives us latest values + cutoff.average */
+async function fetchSnapshot() {
+  const data = await apiFetch('snapshot');
+
+  // Keep full precision in state, display formats to 1 decimal
+  if (data.cutoff && typeof data.cutoff.average === 'number' && isFinite(data.cutoff.average)) {
+    state.cutoffLive = data.cutoff.average;
+  } else if (data.cutoff && data.cutoff.latest && typeof data.cutoff.latest.wind_ms === 'number') {
+    state.cutoffLive = data.cutoff.latest.wind_ms;
+  }
+  return data;
+}
+
+/* Fetch aggregates: daily energy, events, config */
+async function fetchAggregates() {
+  return await apiFetch('aggregates');
+}
+
+/* Transform API daily_energy → dashboard format */
+function transformDailyEnergy(apiDaily) {
+  if (!apiDaily || apiDaily.length === 0) return [];
+  const todayStr = new Date().toISOString().slice(0, 10);
+  return apiDaily.map(d => {
+    const dt = d.t ? new Date(d.t) : null;
+    return {
+      date: dt ? dt.getTime() : Date.now(),
+      kwh: +(d.wind_kwh || 0),  // wind-only project
+      isToday: d.t && d.t.slice(0, 10) === todayStr
+    };
+  });
+}
+
+/* Transform API events → dashboard event-log format */
+function transformEvents(apiAgg) {
+  const events = [];
+  for (const c of (apiAgg.cutoff_events || [])) {
+    if (!c.t) continue;
+    events.push({
+      t: new Date(c.t).getTime(),
+      type: 'cutoff',
+      title: 'Cut-in event recorded',
+      wind: +(c.wind_ms || 0).toFixed(1),
+      duration: 0
+    });
+  }
+  for (const e of (apiAgg.error_events || [])) {
+    if (!e.t) continue;
+    events.push({
+      t: new Date(e.t).getTime(),
+      type: 'error',
+      title: 'Controller error',
+      code: e.code
+    });
+  }
+  for (const m of (apiAgg.maintenance_events || [])) {
+    if (!m.t) continue;
+    const startMs = new Date(m.t).getTime();
+    const endMs   = m.end ? new Date(m.end).getTime() : null;
+    const durMin  = endMs ? Math.round((endMs - startMs) / 60000) : null;
+    events.push({
+      t:       startMs,
+      type:    'maintenance',
+      title:   m.ongoing ? 'Maintenance started' : 'Maintenance completed',
+      detail:  m.reason || 'Scheduled maintenance',
+      durMin:  durMin,
+      ongoing: m.ongoing
+    });
+  }
+  return events.sort((a, b) => b.t - a.t);
+}
+
+/* Transform API config → dashboard config format */
+function transformConfig(apiCfg) {
+  if (!apiCfg) return generateConfig();  // fallback
+  const batTypeMap = { 0: 'Sealed', 1: 'Gel', 2: 'Flooded', 3: 'AGM', 4: 'Lithium', 5: 'User' };
+  return {
+    lowV:   apiCfg.low_v   != null ? apiCfg.low_v   : 0,
+    floatV: apiCfg.float_v != null ? apiCfg.float_v : 0,
+    boostV: apiCfg.boost_v != null ? apiCfg.boost_v : 0,
+    cutIn:  3.0,   // not stored in config tab
+    ratedP: 1500,  // not stored in config tab
+    batType: batTypeMap[apiCfg.bat_type] || ('Type ' + apiCfg.bat_type),
+    updated: apiCfg.t ? new Date(apiCfg.t) : new Date()
+  };
+}
+
+/* ===========================================================
+   BIN-AVERAGE — engineer-style performance curves
+=========================================================== */
+
+// Choose a bin size that yields ~targetBins bins across the actual data range
+function autoBinSize(points, key, targetBins) {
+  const vals = points.map(p => p[key]).filter(v => typeof v === 'number' && isFinite(v) && v > 0);
+  if (vals.length === 0) return 25;  // sensible default
+  const min = Math.min(...vals);
+  const max = Math.max(...vals);
+  const range = max - min;
+  if (range <= 0) return 1;
+  // Round to a "nice" number: 1, 2, 5, 10, 20, 25, 50, 100...
+  const raw = range / targetBins;
+  const niceSteps = [1, 2, 5, 10, 20, 25, 50, 100, 200];
+  let chosen = niceSteps[0];
+  for (const s of niceSteps) {
+    if (s >= raw) { chosen = s; break; }
+    chosen = s;
+  }
+  return chosen;
+}
+
+function binAverage(points, xKey, yKey, binSize, integerY) {
+  const buckets = new Map();
+  points.filter(p => p[xKey] > 0 && p[yKey] > 0).forEach(p => {
+    const bin = Math.floor(p[xKey] / binSize) * binSize;
+    if (!buckets.has(bin)) buckets.set(bin, []);
+    buckets.get(bin).push(p[yKey]);
+  });
+  return [...buckets.entries()]
+    .map(([x, ys]) => {
+      const avg = ys.reduce((a,b) => a+b, 0) / ys.length;
+      return [x + binSize/2, integerY ? Math.round(avg) : avg];
+    })
+    .sort((a, b) => a[0] - b[0]);
+}
+
+// Like binAverage, but also returns min and max per bin.
+// Returns { mean: [[x,y]...], minMax: [[x, min, max]...] }
+function binStats(points, xKey, yKey, binSize, integerY) {
+  const buckets = new Map();
+  points.filter(p => p[xKey] > 0 && p[yKey] > 0).forEach(p => {
+    const bin = Math.floor(p[xKey] / binSize) * binSize;
+    if (!buckets.has(bin)) buckets.set(bin, []);
+    buckets.get(bin).push(p[yKey]);
+  });
+  const entries = [...buckets.entries()].sort((a, b) => a[0] - b[0]);
+  const mean = [];
+  const minMax = [];
+  for (const [x, ys] of entries) {
+    const center = x + binSize/2;
+    const avg = ys.reduce((a,b) => a+b, 0) / ys.length;
+    const mn = Math.min(...ys);
+    const mx = Math.max(...ys);
+    mean.push([center, integerY ? Math.round(avg) : +avg.toFixed(2)]);
+    minMax.push([
+      center,
+      integerY ? Math.round(mn) : +mn.toFixed(2),
+      integerY ? Math.round(mx) : +mx.toFixed(2)
+    ]);
+  }
+  return { mean, minMax };
+}
+
+/* ===========================================================
+   ECHARTS — shared
+=========================================================== */
+const chartTheme = {
+  textStyle: { fontFamily: "'JetBrains Mono', monospace", color: '#b8c2cc' },
+  axisLine:  { lineStyle: { color: 'rgba(255,255,255,0.08)' } },
+  axisLabel: { color: '#6b7681', fontSize: 9 },
+  splitLine: { lineStyle: { color: 'rgba(255,255,255,0.04)' } }
+};
+const baseTooltip = {
+  backgroundColor: 'rgba(11,14,18,0.97)',
+  borderColor: 'rgba(0,255,136,0.3)',
+  borderWidth: 1,
+  textStyle: { color: '#f4f6f8', fontFamily: "'JetBrains Mono', monospace", fontSize: 11 },
+  axisPointer: { type: 'line', lineStyle: { color: 'rgba(0,255,136,0.4)', type: 'dashed' } }
+};
+const formatTimeAxis = ms => {
+  const d = new Date(ms);
+  return d.getHours().toString().padStart(2,'0') + ':' + d.getMinutes().toString().padStart(2,'0');
+};
+const formatDateAxis = ms => {
+  const d = new Date(ms);
+  return (d.getMonth()+1) + '/' + d.getDate();
+};
+
+const powerChart   = echarts.init(document.getElementById('chart-power'));
+const windRpmChart = echarts.init(document.getElementById('chart-wind-rpm'));
+const cutoffChart  = echarts.init(document.getElementById('chart-cutoff'));
+const rpmWindChart = echarts.init(document.getElementById('chart-rpm-wind'));
+const rpmVoltChart = echarts.init(document.getElementById('chart-rpm-volt'));
+const windVoltChart= echarts.init(document.getElementById('chart-wind-volt'));
+const batteryChart   = echarts.init(document.getElementById('chart-battery'));
+const dailyEnergyChart = echarts.init(document.getElementById('chart-daily-energy'));
+const roseChart       = echarts.init(document.getElementById('chart-rose'));
+const rpmWindEnvChart = echarts.init(document.getElementById('chart-rpm-wind-env'));
+const rpmVoltEnvChart = echarts.init(document.getElementById('chart-rpm-volt-env'));
+const windVoltEnvChart= echarts.init(document.getElementById('chart-wind-volt-env'));
+
+/* ---- POWER OVER TIME ---- */
+function renderPowerChart(data, isLong) {
+  powerChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 48, right: 15, top: 12, bottom: 28 },
+    tooltip: { ...baseTooltip, trigger: 'axis',
+      formatter: p => {
+        const t  = p[0].value[0];
+        const mw = state.maintenanceWindows.find(w => t >= w.start && (w.end === null || t <= w.end));
+        if (mw) return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(t).toLocaleString()}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#ffb020;border-radius:50%;"></span>
+            <span style="color:#ffb020;font-weight:700;">On Maintenance</span>
+          </div>${mw.reason ? `<div style="margin-top:4px;font-size:10px;color:#6b7681;">${mw.reason}</div>` : ''}`;
+        return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(p[0].axisValue).toLocaleString()}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#00ff88;border-radius:50%;"></span>
+            <span style="color:#b8c2cc;">Power</span>
+            <span style="margin-left:auto;color:#f4f6f8;font-weight:700;">${p[0].value[1]} W</span>
+          </div>`;
+      }
+    },
+    xAxis: { type: 'time', axisLine: chartTheme.axisLine,
+      axisLabel: { ...chartTheme.axisLabel, formatter: isLong ? formatDateAxis : formatTimeAxis },
+      splitLine: { show: false } },
+    yAxis: { type: 'value', name: 'W', nameTextStyle: { color: '#6b7681', fontSize: 9 },
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    series: [{
+      name: 'Power', type: 'line', smooth: false, symbol: 'none',
+      lineStyle: { color: '#00ff88', width: 2 },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        { offset: 0, color: 'rgba(0,255,136,0.3)' },
+        { offset: 1, color: 'rgba(0,255,136,0)' }
+      ])},
+      data: data.map(p => [p.t, p.wind_w]),
+      markArea: {
+        silent: true,
+        itemStyle: { color: 'rgba(120,120,120,0.08)' },
+        label: { color: '#6b7681', fontSize: 9, formatter: 'Maintenance' },
+        data: state.maintenanceWindows.map(w => [{ xAxis: w.start }, { xAxis: w.end || Date.now() + 300000 }])
+      }
+    }]
+  }, true);
+}
+
+/* ---- WIND + RPM ---- */
+function renderWindRpmChart(data, isLong) {
+  windRpmChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 42, right: 42, top: 12, bottom: 28 },
+    tooltip: { ...baseTooltip, trigger: 'axis',
+      formatter: params => {
+        const t  = params[0].value[0];
+        const mw = state.maintenanceWindows.find(w => t >= w.start && (w.end === null || t <= w.end));
+        if (mw) return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(t).toLocaleString()}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#ffb020;border-radius:50%;"></span>
+            <span style="color:#ffb020;font-weight:700;">On Maintenance</span>
+          </div>${mw.reason ? `<div style="margin-top:4px;font-size:10px;color:#6b7681;">${mw.reason}</div>` : ''}`;
+        let html = `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(params[0].axisValue).toLocaleString()}</div>`;
+        params.forEach(p => {
+          const u = p.seriesName === 'Wind' ? ' m/s' : ' RPM';
+          html += `<div style="display:flex;gap:8px;align-items:center;margin:2px 0;">
+            <span style="display:inline-block;width:8px;height:8px;background:${p.color};border-radius:50%;"></span>
+            <span style="color:#b8c2cc;">${p.seriesName}</span>
+            <span style="margin-left:auto;color:#f4f6f8;font-weight:700;">${(+(p.value?.[1] ?? 0)).toFixed(1)}${u}</span>
+          </div>`;
+        });
+        return html;
+      }
+    },
+    xAxis: { type: 'time', axisLine: chartTheme.axisLine,
+      axisLabel: { ...chartTheme.axisLabel, formatter: isLong ? formatDateAxis : formatTimeAxis },
+      splitLine: { show: false } },
+    yAxis: [
+      { type: 'value', name: 'm/s', position: 'left', nameTextStyle: { color: '#00d9ff', fontSize: 9 },
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { ...chartTheme.axisLabel, color: '#00d9ff' }, splitLine: chartTheme.splitLine },
+      { type: 'value', name: 'RPM', position: 'right', nameTextStyle: { color: '#00ff88', fontSize: 9 },
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { ...chartTheme.axisLabel, color: '#00ff88' }, splitLine: { show: false } }
+    ],
+    series: [
+      { name: 'Wind', type: 'line', smooth: false, symbol: 'none', yAxisIndex: 0,
+        lineStyle: { color: '#00d9ff', width: 2 },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+          { offset: 0, color: 'rgba(0,217,255,0.2)' }, { offset: 1, color: 'rgba(0,217,255,0)' }])},
+        data: data.map(p => [p.t, p.wind_ms]),
+        markArea: {
+          silent: true,
+          itemStyle: { color: 'rgba(120,120,120,0.08)' },
+          label: { color: '#6b7681', fontSize: 9, formatter: 'Maintenance' },
+          data: state.maintenanceWindows.map(w => [{ xAxis: w.start }, { xAxis: w.end || Date.now() + 300000 }])
+        } },
+      { name: 'RPM', type: 'line', smooth: false, symbol: 'none', yAxisIndex: 1,
+        lineStyle: { color: '#00ff88', width: 2 },
+        data: data.map(p => [p.t, p.wind_rpm]) }
+    ]
+  }, true);
+}
+
+/* ---- WIND + CUT-OFF THRESHOLD ---- */
+function renderCutoffChart(data, isLong, threshold) {
+  cutoffChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 42, right: 15, top: 12, bottom: 28 },
+    tooltip: { ...baseTooltip, trigger: 'axis',
+      formatter: p => {
+        const t  = p[0].value[0];
+        const mw = state.maintenanceWindows.find(w => t >= w.start && (w.end === null || t <= w.end));
+        if (mw) return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(t).toLocaleString()}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#ffb020;border-radius:50%;"></span>
+            <span style="color:#ffb020;font-weight:700;">On Maintenance</span>
+          </div>${mw.reason ? `<div style="margin-top:4px;font-size:10px;color:#6b7681;">${mw.reason}</div>` : ''}`;
+        const v = p[0].value[1];
+        const above = v >= threshold;
+        return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(p[0].axisValue).toLocaleString()}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#00d9ff;border-radius:50%;"></span>
+            <span style="color:#b8c2cc;">Wind</span>
+            <span style="margin-left:auto;color:${above?'#00ff88':'#ff4757'};font-weight:700;">${v.toFixed(1)} m/s</span>
+          </div>
+          <div style="margin-top:4px;font-size:10px;color:${above?'#00ff88':'#ff4757'};">
+            ${above ? '✓ Above cut-off — generating' : '⚠ Below cut-off ('+threshold.toFixed(1)+' m/s)'}
+          </div>`;
+      }
+    },
+    xAxis: { type: 'time', axisLine: chartTheme.axisLine,
+      axisLabel: { ...chartTheme.axisLabel, formatter: isLong ? formatDateAxis : formatTimeAxis },
+      splitLine: { show: false } },
+    yAxis: { type: 'value', name: 'm/s', nameTextStyle: { color: '#6b7681', fontSize: 9 },
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    series: [{
+      name: 'Wind', type: 'line', smooth: false, symbol: 'none',
+      lineStyle: { color: '#00d9ff', width: 2 },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        { offset: 0, color: 'rgba(0,217,255,0.25)' }, { offset: 1, color: 'rgba(0,217,255,0)' }])},
+      data: data.map(p => [p.t, p.wind_ms]),
+      markLine: {
+        silent: true, symbol: 'none',
+        lineStyle: { color: '#00ff88', type: 'dashed', width: 1.5 },
+        label: { formatter: 'Cut-off ' + threshold.toFixed(1) + ' m/s',
+          color: '#00ff88', fontSize: 10, fontFamily: "'JetBrains Mono', monospace",
+          position: 'insideEndTop' },
+        data: [{ yAxis: threshold }]
+      },
+      markArea: {
+        silent: true,
+        itemStyle: { color: 'rgba(120,120,120,0.08)' },
+        label: { color: '#6b7681', fontSize: 9, formatter: 'Maintenance' },
+        data: state.maintenanceWindows.map(w => [{ xAxis: w.start }, { xAxis: w.end || Date.now() + 300000 }])
+      }
+    }]
+  }, true);
+}
+
+/* ---- ENVELOPE CURVE renderer — min/max band + mean line ---- */
+function renderEnvelopeCurve(chart, stats, xLabel, yLabel, color, bandFill, xUnit, yUnit) {
+  // stats = { mean: [[x,y]...], minMax: [[x, min, max]...] }
+  // ECharts custom series approach: draw band as a polygon, mean as a line
+  // Use two line series with stacking trick: lower (min) + (max - min) as area
+  const minLine = stats.minMax.map(s => [s[0], s[1]]);
+  const maxOnTop = stats.minMax.map(s => [s[0], s[2] - s[1]]);  // height of band
+
+  chart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 42, right: 15, top: 12, bottom: 35 },
+    tooltip: {
+      ...baseTooltip, trigger: 'axis',
+      formatter: (params) => {
+        const x = params[0].value[0];
+        const stat = stats.minMax.find(s => Math.abs(s[0] - x) < 0.01);
+        const mn = stat ? stat[1] : null;
+        const mx = stat ? stat[2] : null;
+        return `
+          <div style="font-weight:700;color:#f4f6f8;margin-bottom:6px;">${(+x).toFixed(1)} ${xUnit}</div>
+          <div style="display:flex;gap:8px;margin:3px 0;">
+            <span style="color:#b8c2cc;">Max</span>
+            <span style="margin-left:auto;color:${color};font-weight:700;">${mx != null ? (+mx).toFixed(1) : '—'} ${yUnit}</span>
+          </div>
+          <div style="display:flex;gap:8px;margin:3px 0;">
+            <span style="color:#b8c2cc;">Min</span>
+            <span style="margin-left:auto;color:${color};font-weight:700;">${mn != null ? (+mn).toFixed(1) : '—'} ${yUnit}</span>
+          </div>`;
+      }
+    },
+    xAxis: { type: 'value', name: `${xLabel} (${xUnit})`, nameLocation: 'middle', nameGap: 22,
+      nameTextStyle: { color: '#6b7681', fontSize: 9 }, scale: true,
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    yAxis: { type: 'value', name: `${yLabel} (${yUnit})`,
+      nameTextStyle: { color: '#6b7681', fontSize: 9 },
+      min: v => { const pad = (v.max - v.min) * 0.15 || 1; return Math.max(0, Math.floor(v.min - pad)); },
+      max: v => { const pad = (v.max - v.min) * 0.15 || 1; return Math.ceil(v.max + pad); },
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    series: [
+      // Pure filled band between min and max — drawn as a polygon
+      {
+        type: 'custom',
+        renderItem: (params, api) => {
+          // We only want to render once — on the first data item.
+          // Each item triggers renderItem; we'll return a polygon only on index 0
+          // and null otherwise.
+          if (params.dataIndex !== 0) return null;
+
+          const minPts = stats.minMax.map(s => api.coord([s[0], s[1]]));
+          const maxPts = stats.minMax.map(s => api.coord([s[0], s[2]]));
+
+          // Build polygon: max (left→right), then min (right→left), close
+          const points = [...maxPts, ...minPts.slice().reverse()];
+
+          return {
+            type: 'polygon',
+            shape: { points: points },
+            style: {
+              fill: color,
+              opacity: 0.5,
+              stroke: 'transparent'
+            }
+          };
+        },
+        // Provide one item per bin so the tooltip can still trigger per-bin
+        data: stats.minMax.map(s => [s[0], (s[1] + s[2]) / 2]),
+        // Encode for tooltip axisPointer alignment
+        encode: { x: 0, y: 1 },
+        silent: false,
+        z: 2
+      }
+    ]
+  }, true);
+}
+
+/* ---- BINNED PERFORMANCE CURVE renderer ---- */
+function renderBinnedCurve(chart, points, xLabel, yLabel, color, colorFade, xUnit, yUnit) {
+  chart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 42, right: 15, top: 12, bottom: 35 },
+    tooltip: { ...baseTooltip, trigger: 'axis',
+      formatter: p => `
+        <div style="display:flex;gap:8px;align-items:center;margin:2px 0;">
+          <span style="color:#b8c2cc;">${xLabel}</span>
+          <span style="margin-left:auto;color:#f4f6f8;font-weight:700;">${(+p[0].value[0]).toFixed(1)} ${xUnit}</span>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin:2px 0;">
+          <span style="color:#b8c2cc;">${yLabel}</span>
+          <span style="margin-left:auto;color:${color};font-weight:700;">${(+p[0].value[1]).toFixed(1)} ${yUnit}</span>
+        </div>`
+    },
+    xAxis: { type: 'value', name: `${xLabel} (${xUnit})`, nameLocation: 'middle', nameGap: 22,
+      nameTextStyle: { color: '#6b7681', fontSize: 9 }, scale: true,
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    yAxis: { type: 'value', name: `${yLabel} (${yUnit})`,
+      nameTextStyle: { color: '#6b7681', fontSize: 9 },
+      min: v => { const pad = (v.max - v.min) * 0.15 || 1; return Math.max(0, Math.floor(v.min - pad)); },
+      max: v => { const pad = (v.max - v.min) * 0.15 || 1; return Math.ceil(v.max + pad); },
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine },
+    series: [{
+      type: 'line', smooth: 0.4,
+      symbol: 'circle', symbolSize: 6,
+      lineStyle: { color: color, width: 2.5 },
+      itemStyle: { color: color,
+        borderColor: 'rgba(0,0,0,0.4)', borderWidth: 1,
+        shadowColor: color, shadowBlur: 8 },
+      areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+        { offset: 0, color: colorFade },
+        { offset: 1, color: 'rgba(0,0,0,0)' }
+      ])},
+      data: points
+    }]
+  }, true);
+}
+
+/* ===========================================================
+   STAGE B RENDERERS
+=========================================================== */
+
+/* ---- BATTERY: Voltage + SOC dual axis ---- */
+function renderBatteryChart(data, isLong) {
+  batteryChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 42, right: 42, top: 14, bottom: 28 },
+    tooltip: { ...baseTooltip, trigger: 'axis',
+      formatter: params => {
+        let html = `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${new Date(params[0].axisValue).toLocaleString()}</div>`;
+        params.forEach(p => {
+          const u = p.seriesName === 'Voltage' ? ' V' : ' %';
+          html += `<div style="display:flex;gap:8px;align-items:center;margin:2px 0;">
+            <span style="display:inline-block;width:8px;height:8px;background:${p.color};border-radius:50%;"></span>
+            <span style="color:#b8c2cc;">${p.seriesName}</span>
+            <span style="margin-left:auto;color:#f4f6f8;font-weight:700;">${p.value[1].toFixed(1)}${u}</span>
+          </div>`;
+        });
+        return html;
+      }
+    },
+    xAxis: { type: 'time', axisLine: chartTheme.axisLine,
+      axisLabel: { ...chartTheme.axisLabel, formatter: isLong ? formatDateAxis : formatTimeAxis },
+      splitLine: { show: false } },
+    yAxis: [
+      { type: 'value', name: 'V', position: 'left',
+        nameTextStyle: { color: '#00ff88', fontSize: 9 },
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { ...chartTheme.axisLabel, color: '#00ff88' },
+        splitLine: chartTheme.splitLine, scale: true },
+      { type: 'value', name: 'SOC%', position: 'right', min: 0, max: 100,
+        nameTextStyle: { color: '#ffb020', fontSize: 9 },
+        axisLine: { show: false }, axisTick: { show: false },
+        axisLabel: { ...chartTheme.axisLabel, color: '#ffb020' },
+        splitLine: { show: false } }
+    ],
+    series: [
+      { name: 'Voltage', type: 'line', smooth: true, symbol: 'none', yAxisIndex: 0,
+        lineStyle: { color: '#00ff88', width: 2 },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0,0,0,1,[
+          { offset: 0, color: 'rgba(0,255,136,0.2)' },
+          { offset: 1, color: 'rgba(0,255,136,0)' }])},
+        data: data.map(p => [p.t, p.bat_v]) },
+      { name: 'SOC', type: 'line', smooth: true, symbol: 'none', yAxisIndex: 1,
+        lineStyle: { color: '#ffb020', width: 2 },
+        data: data.map(p => [p.t, p.bat_soc]) }
+    ]
+  }, true);
+}
+
+/* ---- DAILY ENERGY BARS ---- */
+function renderDailyEnergyChart(days) {
+  dailyEnergyChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    grid: { left: 38, right: 12, top: 14, bottom: 32 },
+    tooltip: {
+      ...baseTooltip, trigger: 'axis', axisPointer: { type: 'shadow' },
+      formatter: p => {
+        const d = new Date(p[0].axisValue);
+        return `<div style="color:#6b7681;font-size:10px;margin-bottom:4px;">${d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}</div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span style="display:inline-block;width:8px;height:8px;background:#00ff88;border-radius:50%;"></span>
+            <span style="color:#b8c2cc;">Energy</span>
+            <span style="margin-left:auto;color:#f4f6f8;font-weight:700;">${p[0].value[1].toFixed(1)} kWh</span>
+          </div>`;
+      }
+    },
+    xAxis: {
+      type: 'time', axisLine: chartTheme.axisLine,
+      axisLabel: { ...chartTheme.axisLabel,
+        formatter: ms => {
+          const d = new Date(ms);
+          return String(d.getDate());
+        }
+      },
+      splitLine: { show: false }
+    },
+    yAxis: { type: 'value', name: 'kWh',
+      nameTextStyle: { color: '#6b7681', fontSize: 9 },
+      axisLine: { show: false }, axisTick: { show: false },
+      axisLabel: chartTheme.axisLabel, splitLine: chartTheme.splitLine
+    },
+    series: [{
+      type: 'bar',
+      barMaxWidth: 14,
+      itemStyle: {
+        borderRadius: [3, 3, 0, 0],
+        color: (params) => {
+          const day = days[params.dataIndex];
+          if (day && day.isToday) {
+            return new echarts.graphic.LinearGradient(0,0,0,1,[
+              { offset: 0, color: '#00ff88' },
+              { offset: 1, color: '#00a35a' }
+            ]);
+          }
+          return new echarts.graphic.LinearGradient(0,0,0,1,[
+            { offset: 0, color: 'rgba(0,255,136,0.45)' },
+            { offset: 1, color: 'rgba(0,255,136,0.12)' }
+          ]);
+        }
+      },
+      data: days.map(d => [d.date, d.kwh])
+    }]
+  }, true);
+}
+
+/* ---- WIND ROSE — stacked polar bar ---- */
+function renderWindRose(rose) {
+  const sectorLabels = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  // build stacked series — one per speed band
+  const series = rose.bands.map((band, bandIdx) => ({
+    name: band.label,
+    type: 'bar',
+    coordinateSystem: 'polar',
+    stack: 'wind',
+    data: rose.sectorPct.map(s => s[bandIdx]),
+    itemStyle: { color: band.color, borderColor: 'rgba(0,0,0,0.2)', borderWidth: 0.5 },
+    emphasis: { focus: 'series' }
+  }));
+
+  roseChart.setOption({
+    backgroundColor: 'transparent', textStyle: chartTheme.textStyle,
+    tooltip: { ...baseTooltip, trigger: 'item',
+      formatter: p => {
+        const sector = sectorLabels[p.dataIndex] || '';
+        const val = (typeof p.value === 'number' ? p.value : 0).toFixed(1);
+        return `<div style="margin-bottom:4px;font-weight:700;color:#f4f6f8;">${sector} · ${p.seriesName}</div>
+          <div style="color:#b8c2cc;font-size:10px;">${val}% of observations</div>`;
+      }
+    },
+    legend: {
+      bottom: 0, left: 'center', textStyle: { color: '#b8c2cc', fontSize: 9 },
+      itemWidth: 10, itemHeight: 8, itemGap: 12,
+      data: rose.bands.map(b => b.label)
+    },
+    angleAxis: {
+      type: 'category',
+      data: sectorLabels,
+      // 90° + half-sector (11.25°) puts the N sector centered at 12 o'clock.
+      // clockwise:true makes sectors go N → E → S → W (compass convention).
+      startAngle: 101.25,
+      clockwise: true,
+      axisLine: { lineStyle: { color: 'rgba(255,255,255,0.15)' } },
+      axisLabel: {
+        color: '#b8c2cc',
+        fontSize: 11,
+        fontFamily: "'JetBrains Mono', monospace",
+        formatter: (val) => {
+          // Bold green for cardinals, dim gray for inter-cardinals
+          const cardinals = ['N','E','S','W'];
+          return cardinals.includes(val) ? `{cardinal|${val}}` : `{normal|${val}}`;
+        },
+        rich: {
+          cardinal: { color: '#00ff88', fontWeight: 700, fontSize: 13 },
+          normal:   { color: '#6b7681', fontSize: 10 }
+        }
+      },
+      axisTick: { show: false }
+    },
+    radiusAxis: {
+      axisLine: { show: false },
+      axisTick: { show: false },
+      axisLabel: { color: '#6b7681', fontSize: 8, formatter: '{value}%' },
+      splitLine: { lineStyle: { color: 'rgba(255,255,255,0.06)', type: 'dashed' } }
+    },
+    polar: { radius: '70%', center: ['50%', '47%'] },
+    series
+  }, true);
+}
+
+/* ---- EVENTS LOG ---- */
+function renderEventsLog(events) {
+  const list = document.getElementById('events-list');
+  if (!events || events.length === 0) {
+    list.innerHTML = `
+      <div class="events-empty">
+        <div class="events-empty-icon">✓</div>
+        <div>No recent events. System running normally.</div>
+      </div>`;
+    return;
+  }
+
+  const relTime = (t) => {
+    const diff = Math.floor((Date.now() - t) / 60000);  // minutes
+    if (diff < 1) return 'just now';
+    if (diff < 60) return diff + 'm ago';
+    const h = Math.floor(diff / 60);
+    if (h < 24) return h + 'h ago';
+    return Math.floor(h / 24) + 'd ago';
+  };
+
+  list.innerHTML = events.map(e => {
+    let meta = '';
+    if (e.type === 'cutoff') {
+      meta = `<span class="event-meta-val amber">${e.wind} m/s</span> · <span>duration ${e.duration} min</span>`;
+    } else if (e.type === 'error') {
+      meta = `<span class="event-meta-val red">CODE ${e.code}</span>`;
+    } else if (e.type === 'maintenance') {
+      meta = `<span class="event-meta-val amber">${e.detail}</span>`;
+      if (!e.ongoing && e.durMin !== null) meta += ` · <span>${e.durMin} min</span>`;
+      if (e.ongoing) meta += ` · <span style="color:#ffb020;">ongoing</span>`;
+    } else {
+      meta = `<span class="event-meta-val cyan">${e.detail}</span>`;
+    }
+    return `
+      <div class="event-item">
+        <span class="event-marker ${e.type}"></span>
+        <div class="event-body">
+          <div class="event-title">${e.title}</div>
+          <div class="event-meta">
+            <span>${relTime(e.t)}</span>
+            <span>·</span>
+            ${meta}
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ---- CONFIG PANEL — removed; stub kept so callers don't crash ---- */
+function renderConfig(cfg) { /* no-op: config panel removed */ }
+
+/* ===========================================================
+   STATE UPDATERS
+=========================================================== */
+function effectiveThreshold() {
+  return state.cutoffLive + state.cutoffOffset;
+}
+
+function safeRender(label, fn) {
+  try { fn(); }
+  catch (e) { console.warn('[Render error]', label, e); }
+}
+
+function renderAllCharts() {
+  if (!state.currentData || !Array.isArray(state.currentData) || state.currentData.length === 0) {
+    return;
+  }
+  const isLong = state.customRange
+    ? (state.customRange.end - state.customRange.start) > 24 * 3600000
+    : (state.currentWindow === '7d' || state.currentWindow === '30d');
+  safeRender('power',    () => renderPowerChart(state.currentData, isLong));
+  safeRender('windRpm',  () => renderWindRpmChart(state.currentData, isLong));
+  safeRender('cutoff',   () => renderCutoffChart(state.currentData, isLong, effectiveThreshold()));
+
+  // Auto-pick RPM bin size based on the actual data range (target ~20 bins)
+  const rpmBinSize = autoBinSize(state.currentData, 'wind_rpm', 20);
+
+  // Binned performance curves (Section 02 — clean)
+  const rpmWindBins = binAverage(state.currentData, 'wind_ms', 'wind_rpm', 0.5, true);
+  const rpmVoltBins = binAverage(state.currentData, 'wind_rpm', 'wind_v', rpmBinSize, false);
+  const windVoltBins = binAverage(state.currentData, 'wind_ms', 'wind_v', 0.5, false);
+
+  safeRender('rpmWindCurve', () => renderBinnedCurve(rpmWindChart, rpmWindBins, 'Wind Speed', 'RPM', '#00ff88', 'rgba(0,255,136,0.18)', 'm/s', 'RPM'));
+  safeRender('rpmVoltCurve', () => renderBinnedCurve(rpmVoltChart, rpmVoltBins, 'RPM', 'Voltage', '#b388ff', 'rgba(179,136,255,0.18)', 'RPM', 'V'));
+  safeRender('windVoltCurve', () => renderBinnedCurve(windVoltChart, windVoltBins, 'Wind Speed', 'Voltage', '#00d9ff', 'rgba(0,217,255,0.18)', 'm/s', 'V'));
+
+  // Envelope curves (Section 03 — with min/max bands)
+  const rpmWindStats = binStats(state.currentData, 'wind_ms', 'wind_rpm', 0.5, true);
+  const rpmVoltStats = binStats(state.currentData, 'wind_rpm', 'wind_v', rpmBinSize, false);
+  const windVoltStats = binStats(state.currentData, 'wind_ms', 'wind_v', 0.5, false);
+
+  // Muted/desaturated colors — engineering tone, no neon
+  safeRender('rpmWindEnv',  () => renderEnvelopeCurve(rpmWindEnvChart,  rpmWindStats,  'Wind Speed', 'RPM',     '#c9a86a', 'rgba(201,168,106,0.18)', 'm/s', 'RPM'));
+  safeRender('rpmVoltEnv',  () => renderEnvelopeCurve(rpmVoltEnvChart,  rpmVoltStats,  'RPM',        'Voltage', '#c97a8e', 'rgba(201,122,142,0.18)', 'RPM', 'V'));
+  safeRender('windVoltEnv', () => renderEnvelopeCurve(windVoltEnvChart, windVoltStats, 'Wind Speed', 'Voltage', '#6aa89c', 'rgba(106,168,156,0.18)', 'm/s', 'V'));
+
+  // Stage B
+  safeRender('battery', () => renderBatteryChart(state.currentData, isLong));
+  safeRender('windRose', () => renderWindRose(generateWindRose(state.currentData)));
+}
+
+function updateLiveTiles() {
+  if (!state.currentData || !Array.isArray(state.currentData) || state.currentData.length === 0) {
+    // No data yet — leave the dashes in place
+    return;
+  }
+  const latest = state.currentData[state.currentData.length - 1];
+
+  // Wind tile
+  document.getElementById('wind-ms').textContent  = (latest.wind_ms ?? 0).toFixed(1);
+  document.getElementById('wind-rpm').textContent = Math.round(latest.wind_rpm || 0);
+  document.getElementById('wind-v').textContent   = latest.wind_v.toFixed(1);
+  document.getElementById('wind-w').textContent   = Math.round(latest.wind_w || 0);
+
+  // Battery
+  document.getElementById('bat-v').textContent = (latest.bat_v ?? 0).toFixed(1);
+  document.getElementById('bat-soc').textContent = (latest.bat_soc ?? 0) + '%';
+  document.getElementById('bat-soc-bar').style.width = (latest.bat_soc ?? 0) + '%';
+
+  // Auto-detect system voltage from this reading
+  applyDetectedVoltage(detectSystemVoltage(latest.bat_v));
+
+  // Cut-off status — INVERTED: above cut-off = good (generating), below = bad (idle)
+  const eff = effectiveThreshold();
+  const dot = document.getElementById('cutoff-dot');
+  const txt = document.getElementById('cutoff-status-text');
+  if (latest.wind_ms >= eff) {
+    dot.className = 'cutoff-status-dot';
+    txt.textContent = 'Generating';
+    txt.style.color = 'var(--green-0)';
+  } else if (latest.wind_ms >= eff * 0.85) {
+    dot.className = 'cutoff-status-dot warn';
+    txt.textContent = 'Approaching';
+    txt.style.color = 'var(--amber)';
+  } else {
+    dot.className = 'cutoff-status-dot alarm';
+    txt.textContent = 'Below Cut-off';
+    txt.style.color = 'var(--red)';
+  }
+
+  // Cut-off displayed values
+  document.getElementById('cutoff-live').textContent = state.cutoffLive.toFixed(1);
+  document.getElementById('cutoff-effective').textContent = eff.toFixed(1);
+  // (cutoff-live and cutoff-effective are span elements; they don't need to be the .u children)
+}
+
+
+/* ===========================================================
+   SHARED OFFSET API
+   The cut-off offset is stored in Vercel KV (via /api/offset)
+   so any user can change it and everyone sees the new value
+   within 30 seconds.
+=========================================================== */
+async function fetchSharedOffset() {
+  try {
+    const res = await fetch('/api/offset', { method: 'GET' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'offset GET failed');
+    return { offset: json.offset || 0, updated_at: json.updated_at };
+  } catch (err) {
+    console.warn('[offset] fetch failed:', err.message);
+    return null;
+  }
+}
+
+async function pushSharedOffset(value) {
+  try {
+    const res = await fetch('/api/offset', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ value })
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'offset POST failed');
+    return { offset: json.offset, updated_at: json.updated_at };
+  } catch (err) {
+    console.warn('[offset] push failed:', err.message);
+    return null;
+  }
+}
+
+// Apply the offset locally without echoing back to server (e.g. on poll)
+function applySharedOffset(value) {
+  state.cutoffOffset = value;
+  const input = document.getElementById('cutoff-offset');
+  // Only update the input if the user isn't currently editing it
+  if (document.activeElement !== input) {
+    input.value = value.toFixed(1);
+  }
+  // Re-render the cutoff chart and tiles — but only if data is loaded.
+  // On boot we may apply the offset BEFORE the first data fetch completes;
+  // in that case just set state and let refreshAll handle rendering.
+  if (!state.currentData || !Array.isArray(state.currentData) || state.currentData.length === 0) {
+    return;
+  }
+  const isLong = state.customRange
+    ? (state.customRange.end - state.customRange.start) > 24 * 3600000
+    : (state.currentWindow === '7d' || state.currentWindow === '30d');
+  safeRender('cutoff', () => renderCutoffChart(state.currentData, isLong, effectiveThreshold()));
+  updateLiveTiles();
+}
+
+/* ===========================================================
+   UNIFIED DATA LOADER
+   Picks mock or real data based on CONFIG.USE_MOCK_DATA.
+   Handles errors gracefully — falls back to mock if API fails.
+=========================================================== */
+async function loadHistoryData() {
+  if (CONFIG.USE_MOCK_DATA) {
+    return generateMockData(state.currentWindow);
+  }
+  try {
+    const data = await fetchHistory(state.currentWindow);
+    setConnectionState(true);
+    if (data.length === 0) {
+      console.warn('[API] history returned no points for window', state.currentWindow);
+      // Don't crash — return empty array, charts will just be empty
+      return [];
+    }
+    return data;
+  } catch (err) {
+    console.warn('[API] history fetch failed:', err.message);
+    setConnectionState(false, 'Could not load chart data: ' + err.message);
+    // Fall back to mock so dashboard isn't completely empty
+    return generateMockData(state.currentWindow);
+  }
+}
+
+async function loadSnapshotData() {
+  if (CONFIG.USE_MOCK_DATA) return null;
+  try {
+    const snap = await fetchSnapshot();
+    setConnectionState(true);
+    return snap;
+  } catch (err) {
+    console.warn('[API] snapshot fetch failed:', err.message);
+    setConnectionState(false, 'Snapshot unavailable: ' + err.message);
+    return null;
+  }
+}
+
+async function loadAggregatesData() {
+  if (CONFIG.USE_MOCK_DATA) {
+    return {
+      daily_energy: null,  // will fall through to mock
+      cutoff_events: null,
+      error_events: null,
+      config: null
+    };
+  }
+  try {
+    const agg = await fetchAggregates();
+    setConnectionState(true);
+    return agg;
+  } catch (err) {
+    console.warn('[API] aggregates fetch failed:', err.message);
+    setConnectionState(false, 'Aggregates unavailable: ' + err.message);
+    return null;
+  }
+}
+
+/* ===========================================================
+   FORWARD DECLARATIONS (so applyVoltage can call them)
+=========================================================== */
+function setConnectionState(ok, message) {
+  // Set later in script after DOM elements exist; this stub avoids
+  // ReferenceError if called before DOM is ready.
+  const banner = document.getElementById('conn-banner');
+  const pill   = document.getElementById('live-pill');
+  const dot    = document.getElementById('live-dot');
+  const txt    = document.getElementById('conn-banner-text');
+  if (!banner || !pill || !dot) return;
+  if (ok) {
+    banner.hidden = true;
+    pill.classList.remove('error');
+    dot.classList.remove('error');
+  } else {
+    banner.hidden = false;
+    if (txt) txt.textContent = message || 'Connection lost · retrying…';
+    pill.classList.add('error');
+    dot.classList.add('error');
+  }
+}
+
+function setMaintenanceState(active, reason) {
+  const pill = document.getElementById('live-pill');
+  const dot  = document.getElementById('live-dot');
+  const txt  = document.getElementById('live-pill-text');
+  if (!pill || !dot || !txt) return;
+  if (active) {
+    pill.classList.add('maintenance');
+    pill.classList.remove('error');
+    dot.classList.add('maintenance');
+    dot.classList.remove('error');
+    txt.textContent = 'MAINTENANCE';
+    pill.title = reason ? 'Maintenance in progress: ' + reason : 'Maintenance in progress';
+  } else {
+    pill.classList.remove('maintenance');
+    dot.classList.remove('maintenance');
+    txt.innerHTML = 'LIVE · <span id="last-update">0s</span>';
+    pill.title = '';
+  }
+}
+
+/* ===========================================================
+   FULL REFRESH — pulls all 3 endpoints in parallel
+=========================================================== */
+async function refreshAll() {
+  const [history, snapshot, aggregates] = await Promise.all([
+    loadHistoryData(),
+    loadSnapshotData(),
+    loadAggregatesData()
+  ]);
+
+  state.currentData = history;
+
+  // Maintenance state — update pill based on snapshot flag
+  if (snapshot && snapshot.maintenance) {
+    setMaintenanceState(snapshot.maintenance.active, snapshot.maintenance.reason);
+  } else if (!snapshot) {
+    setMaintenanceState(false);
+  }
+
+  renderAllCharts();
+  updateLiveTiles();
+  if (window.dismissBoot) window.dismissBoot();  // dismiss boot overlay once we have real data
+
+  // Stage B data
+  if (aggregates) {
+    safeRender('dailyEnergy', () => {
+      const days = aggregates.daily_energy ? transformDailyEnergy(aggregates.daily_energy) : generateDailyEnergy();
+      renderDailyEnergyChart(days);
+    });
+    safeRender('events', () => {
+      const events = aggregates.cutoff_events || aggregates.error_events
+        ? transformEvents(aggregates)
+        : generateEvents();
+      renderEventsLog(events);
+    });
+    safeRender('config', () => {
+      const cfg = aggregates.config ? transformConfig(aggregates.config) : generateConfig();
+      renderConfig(cfg);
+    });
+  } else {
+    // No aggregates — use mock
+    safeRender('dailyEnergy', () => renderDailyEnergyChart(generateDailyEnergy()));
+    safeRender('events',      () => renderEventsLog(generateEvents()));
+    safeRender('config',      () => renderConfig(generateConfig()));
+  }
+}
+
+
+function detectSystemVoltage(batV) {
+  if (!batV || !isFinite(batV)) return state.systemVoltage || 48;
+  if (batV >= 18 && batV < 36) return 24;
+  if (batV >= 36) return 48;
+  return state.systemVoltage || 48;
+}
+
+function applyDetectedVoltage(v) {
+  if (state.systemVoltage === v) return;
+  state.systemVoltage = v;
+  const badge = document.getElementById('voltage-badge-value');
+  if (badge) badge.textContent = v + 'V';
+}
+/* Voltage now auto-detected from data */
+
+/* ===========================================================
+   TIME SWITCHER
+=========================================================== */
+document.querySelectorAll('.time-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    if (btn.dataset.window === 'custom') {
+      // Show panel; pre-fill end = now, start = 6h ago if empty
+      const panel = document.getElementById('custom-range-panel');
+      panel.classList.add('visible');
+      const startEl = document.getElementById('range-start');
+      const endEl   = document.getElementById('range-end');
+      if (!endEl.value) {
+        const now = new Date();
+        endEl.value = toDatetimeLocal(now);
+        if (!startEl.value) startEl.value = toDatetimeLocal(new Date(now - 6 * 3600000));
+      }
+      return; // don't fetch until Apply is clicked
+    }
+
+    // Preset button — clear custom range and hide panel
+    state.customRange = null;
+    document.getElementById('custom-range-panel').classList.remove('visible');
+    document.getElementById('custom-range-empty').classList.remove('visible');
+    state.currentWindow = btn.dataset.window;
+    state.currentData = await loadHistoryData();
+    renderAllCharts();
+    updateLiveTiles();
+  });
+});
+
+// Helper: format Date for datetime-local input value
+function toDatetimeLocal(d) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// Custom range Apply
+document.getElementById('range-apply').addEventListener('click', async () => {
+  const startVal = document.getElementById('range-start').value;
+  const endVal   = document.getElementById('range-end').value;
+  if (!startVal || !endVal) return;
+  const startMs = new Date(startVal).getTime();
+  const endMs   = new Date(endVal).getTime();
+  if (isNaN(startMs) || isNaN(endMs) || endMs <= startMs) {
+    alert('Please select a valid start and end time (end must be after start).');
+    return;
+  }
+  const applyBtn = document.getElementById('range-apply');
+  applyBtn.textContent = 'Fetching…';
+  applyBtn.disabled = true;
+  document.getElementById('custom-range-empty').classList.remove('visible');
+  try {
+    state.customRange = { start: startMs, end: endMs };
+    state.currentData = await loadHistoryData();
+    if (!state.currentData || state.currentData.length === 0) {
+      document.getElementById('custom-range-empty').classList.add('visible');
+    }
+    renderAllCharts();
+    updateLiveTiles();
+  } finally {
+    applyBtn.textContent = 'Apply';
+    applyBtn.disabled = false;
+  }
+});
+
+// Custom range Clear — revert to 6H
+document.getElementById('range-clear').addEventListener('click', async () => {
+  state.customRange = null;
+  document.getElementById('custom-range-panel').classList.remove('visible');
+  document.getElementById('custom-range-empty').classList.remove('visible');
+  document.getElementById('range-start').value = '';
+  document.getElementById('range-end').value = '';
+  document.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+  document.querySelector('.time-btn[data-window="6h"]').classList.add('active');
+  state.currentWindow = '6h';
+  state.currentData = await loadHistoryData();
+  renderAllCharts();
+  updateLiveTiles();
+});
+
+/* ===========================================================
+   CUT-OFF OFFSET INPUT
+=========================================================== */
+/*  Cut-off offset input  (debounced — POST after 700ms of inactivity)  */
+let offsetDebounceTimer = null;
+document.getElementById('cutoff-offset').addEventListener('input', (e) => {
+  const v = parseFloat(e.target.value);
+  state.cutoffOffset = isNaN(v) ? 0 : v;
+
+  // Immediate local feedback — re-render with new threshold
+  const isLong = state.customRange
+    ? (state.customRange.end - state.customRange.start) > 24 * 3600000
+    : (state.currentWindow === '7d' || state.currentWindow === '30d');
+  safeRender('cutoff', () => renderCutoffChart(state.currentData, isLong, effectiveThreshold()));
+  updateLiveTiles();
+
+  // Debounced push to server — once user stops typing for 700ms, save it
+  if (offsetDebounceTimer) clearTimeout(offsetDebounceTimer);
+  offsetDebounceTimer = setTimeout(async () => {
+    const result = await pushSharedOffset(state.cutoffOffset);
+    if (result) {
+      console.log('[offset] saved globally:', result.offset);
+    }
+  }, 700);
+});
+
+/* ===========================================================
+   CLOCK & LAST-UPDATE COUNTER
+=========================================================== */
+function updateClock() {
+  // IST = UTC + 5:30
+  const now = new Date();
+  const ist = now.toLocaleTimeString('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+  });
+  document.getElementById('clock-time').textContent = ist;
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+let secondsSinceUpdate = 0;
+setInterval(() => {
+  secondsSinceUpdate++;
+  document.getElementById('last-update').textContent = secondsSinceUpdate + 's';
+}, 1000);
+
+/* ===========================================================
+   1-MINUTE REFRESH
+   Uses real API if CONFIG.USE_MOCK_DATA is false.
+   Skips ticks when tab is hidden (saves bandwidth).
+=========================================================== */
+setInterval(async () => {
+  if (!isVisible) return;  // tab hidden — don't poll
+  await refreshAll();
+  secondsSinceUpdate = 0;
+}, CONFIG.REFRESH_INTERVAL_MS);
+
+/* ===========================================================
+   BOOT
+=========================================================== */
+(async () => {
+  state.systemVoltage = CONFIG.DEFAULT_VOLTAGE;
+  applyDetectedVoltage(state.systemVoltage);
+
+  const sharedOffset = await fetchSharedOffset();
+  if (sharedOffset !== null) {
+    applySharedOffset(sharedOffset.offset);
+  }
+
+  await refreshAll();
+})();
+
+/* ===========================================================
+   POLL SHARED OFFSET every 30 seconds
+   Picks up changes made by other users.
+=========================================================== */
+setInterval(async () => {
+  if (!isVisible) return;
+  const shared = await fetchSharedOffset();
+  if (shared === null) return;
+  // Only apply if it actually changed and the user isn't editing
+  const input = document.getElementById('cutoff-offset');
+  if (Math.abs(shared.offset - state.cutoffOffset) > 0.001 &&
+      document.activeElement !== input) {
+    applySharedOffset(shared.offset);
+  }
+}, 30_000);
+
+
+/* ===========================================================
+   STAGE C — KIOSK MODE
+=========================================================== */
+const btnKiosk = document.getElementById('btn-kiosk');
+btnKiosk.addEventListener('click', () => {
+  document.body.classList.toggle('kiosk');
+  btnKiosk.classList.toggle('active');
+  // resize charts since layout changes
+  setTimeout(() => {
+    [powerChart, windRpmChart, cutoffChart, rpmWindChart, rpmVoltChart,
+     windVoltChart, batteryChart, dailyEnergyChart, roseChart]
+      .forEach(c => c.resize());
+  }, 300);
+});
+
+/* ===========================================================
+   STAGE C — FULLSCREEN TOGGLE
+=========================================================== */
+const btnFullscreen = document.getElementById('btn-fullscreen');
+btnFullscreen.addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen?.().catch(()=>{});
+  } else {
+    document.exitFullscreen?.().catch(()=>{});
+  }
+});
+
+/* ===========================================================
+   STAGE C — PAUSE WHEN TAB HIDDEN
+=========================================================== */
+let isVisible = !document.hidden;
+document.addEventListener('visibilitychange', () => {
+  isVisible = !document.hidden;
+});
+
+/* ===========================================================
+   STAGE C — CONNECTION STATUS
+   (setConnectionState is defined earlier — keeping these DOM refs
+   for any future use)
+=========================================================== */
+const connBanner = document.getElementById('conn-banner');
+const connBannerText = document.getElementById('conn-banner-text');
+const livePill = document.getElementById('live-pill');
+const liveDot = document.getElementById('live-dot');
+const livePillText = document.getElementById('live-pill-text');
+
+/* ===========================================================
+   STAGE C — NUMBER FLASH ON CHANGE
+   Track last values; if they change, flash green briefly.
+=========================================================== */
+const lastValues = {};
+function setNumWithFlash(id, newVal) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const prev = lastValues[id];
+  el.textContent = newVal;
+  if (prev !== undefined && prev !== newVal) {
+    el.classList.remove('num-flash');
+    void el.offsetWidth;
+    el.classList.add('num-flash');
+  }
+  lastValues[id] = newVal;
+}
+
+window.addEventListener('resize', () => {
+  [powerChart, windRpmChart, cutoffChart, rpmWindChart, rpmVoltChart, windVoltChart,
+   batteryChart, dailyEnergyChart, roseChart,
+   rpmWindEnvChart, rpmVoltEnvChart, windVoltEnvChart]
+    .forEach(c => c.resize());
+});
+
+/* ===========================================================
+   CHART FULLSCREEN — double-click any chart to expand
+=========================================================== */
+(function setupChartFullscreen() {
+  const modal = document.getElementById('chart-modal');
+  const backdrop = document.getElementById('chart-modal-backdrop');
+  const closeBtn = document.getElementById('chart-modal-close');
+  const titleEl = document.getElementById('chart-modal-title');
+  const subtitleEl = document.getElementById('chart-modal-subtitle');
+  const bodyEl = document.getElementById('chart-modal-body');
+  if (!modal || !bodyEl) return;
+
+  let modalChart = null;
+
+  function openChart(card) {
+    const title = card.querySelector('.chart-card-title')?.textContent || 'Chart';
+    const subtitle = card.querySelector('.chart-card-subtitle')?.textContent || '';
+    titleEl.textContent = title;
+    subtitleEl.textContent = subtitle + ' · Press Esc or click outside to close';
+
+    const sourceContainer = card.querySelector('.chart-container');
+    if (!sourceContainer) return;
+    const sourceChart = echarts.getInstanceByDom(sourceContainer);
+    if (!sourceChart) return;
+
+    const opts = sourceChart.getOption();
+    bodyEl.innerHTML = '';
+    const c = document.createElement('div');
+    c.style.width = '100%';
+    c.style.height = '100%';
+    bodyEl.appendChild(c);
+
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    requestAnimationFrame(() => {
+      modalChart = echarts.init(c, null, { renderer: 'canvas' });
+      modalChart.setOption(opts, true);
+      modalChart.resize();
+    });
+  }
+
+  function closeModal() {
+    if (modalChart) { modalChart.dispose(); modalChart = null; }
+    bodyEl.innerHTML = '';
+    modal.hidden = true;
+    document.body.style.overflow = '';
+  }
+
+  backdrop.addEventListener('click', closeModal);
+  closeBtn.addEventListener('click', closeModal);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.hidden) closeModal();
+  });
+
+  // Inject an expand button into every chart card
+  const expandIconSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M14 10l6.1-6.1M9 21H3v-6M10 14l-6.1 6.1"/></svg>`;
+  document.querySelectorAll('.chart-card').forEach(card => {
+    // Avoid duplicate buttons if this runs more than once
+    if (card.querySelector('.chart-expand-btn')) return;
+    const btn = document.createElement('button');
+    btn.className = 'chart-expand-btn';
+    btn.setAttribute('aria-label', 'Expand chart');
+    btn.title = 'Expand to fullscreen';
+    btn.innerHTML = expandIconSVG;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openChart(card);
+    });
+    card.appendChild(btn);
+  });
+
+  window.addEventListener('resize', () => {
+    if (modalChart) modalChart.resize();
+  });
+
+  /* ---- Minimize / Restore chart cards ---- */
+  const minimizeIconSVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+  const restoreIconSVG  = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 11 12 6 7 11"/><polyline points="17 18 12 13 7 18"/></svg>`;
+
+  const cardOrigins = new Map();
+
+  function updateTrayVisibility() {
+    const tray = document.getElementById('minimized-tray');
+    document.getElementById('minimized-section').style.display =
+      tray.children.length > 0 ? 'block' : 'none';
+  }
+
+  function minimizeCard(card) {
+    cardOrigins.set(card, { parent: card.parentNode, next: card.nextSibling });
+    card.classList.add('minimized');
+    const btn = card.querySelector('.chart-minimize-btn');
+    btn.title = 'Restore'; btn.innerHTML = restoreIconSVG;
+    document.getElementById('minimized-tray').appendChild(card);
+    updateTrayVisibility();
+  }
+
+  function restoreCard(card) {
+    const o = cardOrigins.get(card);
+    card.classList.remove('minimized');
+    const btn = card.querySelector('.chart-minimize-btn');
+    btn.title = 'Minimize'; btn.innerHTML = minimizeIconSVG;
+    if (o) {
+      if (o.next && o.next.parentNode === o.parent) o.parent.insertBefore(card, o.next);
+      else o.parent.appendChild(card);
+      cardOrigins.delete(card);
+    }
+    updateTrayVisibility();
+    const container = card.querySelector('.chart-container');
+    if (container) requestAnimationFrame(() => echarts.getInstanceByDom(container)?.resize());
+  }
+
+  document.querySelectorAll('.chart-card').forEach(card => {
+    if (card.querySelector('.chart-minimize-btn')) return;
+    const btn = document.createElement('button');
+    btn.className = 'chart-minimize-btn';
+    btn.title = 'Minimize';
+    btn.innerHTML = minimizeIconSVG;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      card.classList.contains('minimized') ? restoreCard(card) : minimizeCard(card);
+    });
+    card.appendChild(btn);
+  });
+})();
+</script>
+
+</body>
+</html>

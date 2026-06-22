@@ -1,0 +1,9 @@
+{
+  "name": "wind-turbine-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Planet Material Labs — Wind Turbine Monitoring Dashboard",
+  "dependencies": {
+    "redis": "^4.7.0"
+  }
+}
